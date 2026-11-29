@@ -165,7 +165,7 @@ do not claim a successful build or install/replace the user's setup implicitly.
   within +/-1000 ppm, with a smoothed ten-second target and 9-11 second dead
   band. Preserve the interpolation phase across blocks and reset on refill. Keep PSRAM buffers
   out of task stacks and preserve cancellation/join-before-free ordering.
-- Volume is 1-10. The optional right-edge bar shows volume; the optional left-edge bar shows buffer fill.
+- Volume is 1-20. The optional right-edge bar shows volume; the optional left-edge bar shows buffer fill.
   Both default off and are configured at `/` (`/settings` alias), persisted in NVS.
   The horizontal power/ratio meter is independently optional and defaults off
   (`display_flags` bit 2); preserve the other display flag bits when saving. There is no

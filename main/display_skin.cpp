@@ -199,7 +199,7 @@ void DisplaySkin::refresh()
     if (volume_bar_) {
         if (g_show_volume_bar.load()) lv_obj_remove_flag(volume_bar_, LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(volume_bar_, LV_OBJ_FLAG_HIDDEN);
-        lv_bar_set_value(volume_bar_, g_volume.load(), LV_ANIM_OFF);
+        lv_bar_set_value(volume_bar_, effective_volume_percent(), LV_ANIM_OFF);
     }
     if (power_meter_) {
         if (g_show_power_meter.load()) lv_obj_remove_flag(power_meter_, LV_OBJ_FLAG_HIDDEN);
@@ -326,8 +326,8 @@ bool DisplaySkin::build(lv_obj_t *screen)
     lv_obj_set_size(volume_bar_, 8, 620);
     lv_obj_align(volume_bar_, LV_ALIGN_RIGHT_MID, -6, 0);
     if (!g_show_volume_bar.load()) lv_obj_add_flag(volume_bar_, LV_OBJ_FLAG_HIDDEN);
-    lv_bar_set_range(volume_bar_, 0, 10);
-    lv_bar_set_value(volume_bar_, g_volume.load(), LV_ANIM_OFF);
+    lv_bar_set_range(volume_bar_, 0, 100);
+    lv_bar_set_value(volume_bar_, effective_volume_percent(), LV_ANIM_OFF);
     lv_obj_set_style_bg_color(volume_bar_, lv_color_hex(0x404040), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(volume_bar_, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_bg_color(volume_bar_, lv_color_hex(0x60d6ad), LV_PART_INDICATOR);

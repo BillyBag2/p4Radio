@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encoder - p4Radio</title>
+<link rel="stylesheet" href="/navigation.css">
+<style>
+body{background:#101827;color:#f3f6fb;font:17px system-ui;margin:0;padding:24px}
+main{background:#1b2638;border-radius:18px;margin:auto;max-width:480px;padding:24px}
+h1{margin-top:0}
+select{font:inherit;padding:6px;border-radius:8px}
+table{border-collapse:collapse;width:100%;text-align:left}
+th,td{border-bottom:1px solid #45546b;padding:6px}
+</style>
+</head>
+<body>
+<main>
+<h1>Encoder</h1>
+<nav class="page-tabs" aria-label="Settings pages"><a href="/">Radio</a><a href="/control">Control</a><a href="/battery">Battery</a>@RFID_TAB@<a href="/encoder" aria-current="page">Encoder</a><a href="/stations">Stations</a><a href="/wifi">Wi-Fi</a>@ADVANCED_TAB@</nav>
+<p><label><input id="enabled" type="checkbox" disabled> Enable encoder</label></p>
+<p><label for="speed">Volume speed</label>
+<select id="speed" disabled>
+<option value="1">1 encoder cycle per step</option>
+<option value="2">2 encoder cycles per step</option>
+<option value="4">4 encoder cycles per step</option>
+</select></p>
+<p>Current volume <output id="volume">—</output></p>
+<p>Radio <output id="power">—</output></p>
+<p id="error" role="alert" hidden></p>
+<p>Turn to adjust volume. Press to toggle the radio on or off.</p>
+<h2>Encoder wiring</h2>
+<p>GUITION JC-ESP32P4-M3-DEV, JP1 expansion header. Use 3.3 V.</p>
+<table>
+<thead><tr><th scope="col">Encoder</th><th scope="col">JP1 pin</th><th scope="col">Signal</th></tr></thead>
+<tbody>
+<tr><td>GND</td><td>5</td><td>Ground</td></tr>
+<tr><td>+</td><td>3</td><td>3.3 V</td></tr>
+<tr><td>SW</td><td>7</td><td>GPIO1</td></tr>
+<tr><td>DATA / DT</td><td>9</td><td>GPIO2</td></tr>
+<tr><td>CLOCK / CLK</td><td>17</td><td>GPIO20</td></tr>
+</tbody>
+</table>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const enabled = byId('enabled');
+const speed = byId('speed');
+const error = byId('error');
+let timer;
+let commandError = '';
+let generation = 0;
+
+async function update(action) {
+  clearTimeout(timer);
+  const request = ++generation;
+  if (action) enabled.disabled = speed.disabled = true;
+  try {
+    const options = action ? {method: 'POST', headers: {'X-Encoder-Action': action}} : {};
+    const response = await fetch('/api/encoder', {...options, signal: AbortSignal.timeout(5000)});
+    if (!response.ok) throw new Error(await response.text());
+    const current = await response.json();
+    if (request !== generation) return;
+    enabled.checked = current.enabled;
+    speed.value = String(current.speed);
+    byId('volume').textContent = `${current.volume} / ${current.maxVolume}`;
+    byId('power').textContent = current.on ? 'On' : 'Off';
+    enabled.disabled = speed.disabled = false;
+    if (action) commandError = '';
+    error.textContent = commandError;
+    error.hidden = !commandError;
+  } catch (failure) {
+    if (request !== generation) return;
+    if (action) commandError = failure.message || 'Could not save encoder settings.';
+    error.textContent = commandError || 'Could not read encoder status.';
+    error.hidden = false;
+  } finally {
+    if (request === generation) timer = setTimeout(update, 1000);
+  }
+}
+
+enabled.addEventListener('change', () => update(enabled.checked ? 'enable' : 'disable'));
+speed.addEventListener('change', () => update(speed.value));
+update();
+</script>
+</body>
+</html>

@@ -166,6 +166,46 @@ chemistry, connector polarity or safe charging voltage/current; confirm those
 against the particular board revision before connecting a cell. Battery metering
 and charger control are not implemented.
 
+### Volume limit
+
+The **Radio** tab shows the current volume and maximum as percentages.
+**Volume −/+** moves one of the 20 volume levels. **Max −/+** sets the cap
+in five-percentage-point increments, up to the default of 100%. Lowering the
+cap also lowers the current volume if needed. The cap applies to the
+touchscreen, web controls and encoder. Both settings are saved as percentages.
+
+While the radio is playing, **Test maximum for 3 seconds** briefly plays at
+the cap, then returns to the selected volume. The test leaves the saved
+setting intact.
+
+### Rotary encoder
+
+The GUITION JC-ESP32P4-M3-DEV supports a 3.3 V mechanical quadrature encoder
+with an active-low pushbutton. Wire it to the JP1 expansion header.
+
+| Encoder pin | JP1 pin | Board signal |
+| --- | ---: | --- |
+| GND | 5 | Ground |
+| + | 3 | 3.3 V |
+| SW | 7 | GPIO1 |
+| DATA / DT | 9 | GPIO2 |
+| CLOCK / CLK | 17 | GPIO20 |
+
+Open **Encoder** at `http://<hostname>.local/encoder` and turn on **Enable
+encoder**. The master switch defaults to off. It and the **Volume speed**
+setting are saved across power cycles. The page shows the current volume
+and radio power state.
+
+Turn the encoder while the radio is on to adjust volume. **Volume speed**
+sets how many full encoder cycles produce one volume step. Choose 1, 2,
+or 4 cycles per step. The default is 2. An older multiplier setting falls
+back to this default while retaining the master enable. The radio uses 20
+volume levels, and the display and web buttons move one level at a time.
+A debounced button press toggles the radio between ON and its normal
+OFF idle state. Holding the button does not repeat the toggle. GPIO2 is
+also used by external pin JTAG, so use USB Serial/JTAG or UART debugging
+with this wiring.
+
 ### RC522 RFID reader
 
 The GUITION JC-ESP32P4-M3-DEV supports an optional 3.3 V RC522 SPI breakout

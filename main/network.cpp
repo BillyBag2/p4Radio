@@ -1,10 +1,11 @@
 #include "radio.hpp"
 #include "battery.hpp"
 #ifdef BOARD_JC_ESP32P4_M3_DEV
+#include "encoder.hpp"
 #include "rfid.hpp"
-#define P4RADIO_RFID_TAB R"HTML(<a href="/rfid">RFID</a>)HTML"
+#define P4RADIO_BOARD_TABS R"HTML(<a href="/rfid">RFID</a><a href="/encoder">Encoder</a>)HTML"
 #else
-#define P4RADIO_RFID_TAB ""
+#define P4RADIO_BOARD_TABS ""
 #endif
 #include "radio_control.hpp"
 #include "button_audio.hpp"
@@ -101,7 +102,7 @@ esp_err_t portal_page(httpd_req_t *request)
 {
     ESP_LOGI(kTag, "Setup page requested: %s", request->uri);
     static constexpr char page[] = R"HTML(<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>p4Radio Wi-Fi setup</title><link rel="stylesheet" href="/navigation.css"><style>
-body{font:17px system-ui;background:#101827;color:#f3f6fb;margin:0;padding:24px}main{max-width:480px;margin:auto;background:#1b2638;padding:24px;border-radius:18px}h1{margin-top:0}label{display:block;margin:16px 0 6px}input,select,button{box-sizing:border-box;width:100%;padding:13px;border:0;border-radius:9px;font:inherit}button{background:#60d6ad;font-weight:700;margin-top:18px}small{color:#a8b7ca}</style></head><body><main><h1>Connect p4Radio</h1><nav class="page-tabs" aria-label="Settings pages"><a href="/">Radio</a><a href="/control">Control</a><a href="/battery">Battery</a>)HTML" P4RADIO_RFID_TAB R"HTML(<a href="/stations">Stations</a><a href="/wifi" aria-current="page">Wi-Fi</a>)HTML" P4RADIO_ADVANCED_TAB R"HTML(</nav><p>Choose your Wi-Fi network and enter its password. Your details stay on this radio.</p><form method="post" action="/connect"><label for="hostname">Host name</label><input id="hostname" name="hostname" maxlength="32" pattern="[a-z0-9]+([a-z0-9\-]*[a-z0-9])?" value="HOSTNAME_VALUE" required><small>Open http://&lt;hostname&gt;.local/ on your network.</small><label for="ssid">Wi-Fi network</label>
+body{font:17px system-ui;background:#101827;color:#f3f6fb;margin:0;padding:24px}main{max-width:480px;margin:auto;background:#1b2638;padding:24px;border-radius:18px}h1{margin-top:0}label{display:block;margin:16px 0 6px}input,select,button{box-sizing:border-box;width:100%;padding:13px;border:0;border-radius:9px;font:inherit}button{background:#60d6ad;font-weight:700;margin-top:18px}small{color:#a8b7ca}</style></head><body><main><h1>Connect p4Radio</h1><nav class="page-tabs" aria-label="Settings pages"><a href="/">Radio</a><a href="/control">Control</a><a href="/battery">Battery</a>)HTML" P4RADIO_BOARD_TABS R"HTML(<a href="/stations">Stations</a><a href="/wifi" aria-current="page">Wi-Fi</a>)HTML" P4RADIO_ADVANCED_TAB R"HTML(</nav><p>Choose your Wi-Fi network and enter its password. Your details stay on this radio.</p><form method="post" action="/connect"><label for="hostname">Host name</label><input id="hostname" name="hostname" maxlength="32" pattern="[a-z0-9]+([a-z0-9\-]*[a-z0-9])?" value="HOSTNAME_VALUE" required><small>Open http://&lt;hostname&gt;.local/ on your network.</small><label for="ssid">Wi-Fi network</label>
 <input id="ssid" name="ssid" maxlength="32" placeholder="Network name" required>
 <button id="scan-networks" type="button">Scan for networks</button>
 <label for="networks">Nearby networks</label>
@@ -297,7 +298,93 @@ esp_err_t connection_state(httpd_req_t *request)
 esp_err_t settings_page(httpd_req_t *request)
 {
     static constexpr char page[] = R"HTML(<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Radio settings</title><link rel="stylesheet" href="/navigation.css"><style>
-body{font:17px system-ui;background:#101827;color:#f3f6fb;margin:0;padding:24px}main{max-width:480px;margin:auto;background:#1b2638;padding:24px;border-radius:18px}label{display:block;margin:18px 0 8px}input[type=text],select,button{box-sizing:border-box;width:100%;padding:13px;border:0;border-radius:9px;font:inherit}input[type=checkbox]{width:22px;height:22px;vertical-align:middle;margin-right:10px}button{background:#60d6ad;margin-top:24px;font-weight:bold}a{color:#60d6ad}small{display:block;color:#c4cede;margin-top:8px}</style></head><body><main><h1>Radio settings</h1><nav class="page-tabs" aria-label="Settings pages"><a href="/" aria-current="page">Radio</a><a href="/control">Control</a><a href="/battery">Battery</a>)HTML" P4RADIO_RFID_TAB R"HTML(<a href="/stations">Stations</a><a href="/wifi">Wi-Fi</a>)HTML" P4RADIO_ADVANCED_TAB R"HTML(</nav>SAVED_MESSAGE<form method="post" action="/settings"><label for="hostname">Host name</label><input id="hostname" type="text" name="hostname" value="HOSTNAME_VALUE" minlength="1" maxlength="32" pattern="[a-z0-9]+([a-z0-9\-]*[a-z0-9])?" autocapitalize="none" spellcheck="false" oninput="this.value=this.value.toLowerCase()" required><small>Use 1-32 letters (a-z), digits or hyphens. Start and end with a letter or digit. Do not include .local.</small>)HTML"
+body{font:17px system-ui;background:#101827;color:#f3f6fb;margin:0;padding:24px}main{max-width:480px;margin:auto;background:#1b2638;padding:24px;border-radius:18px}label{display:block;margin:18px 0 8px}input[type=text],select,button{box-sizing:border-box;width:100%;padding:13px;border:0;border-radius:9px;font:inherit}input[type=checkbox]{width:22px;height:22px;vertical-align:middle;margin-right:10px}button{background:#60d6ad;margin-top:24px;font-weight:bold}a{color:#60d6ad}small{display:block;color:#c4cede;margin-top:8px}</style></head><body><main><h1>Radio settings</h1><nav class="page-tabs" aria-label="Settings pages"><a href="/" aria-current="page">Radio</a><a href="/control">Control</a><a href="/battery">Battery</a>)HTML" P4RADIO_BOARD_TABS R"HTML(<a href="/stations">Stations</a><a href="/wifi">Wi-Fi</a>)HTML" P4RADIO_ADVANCED_TAB R"HTML(</nav>SAVED_MESSAGE
+<section class="radio-volume" aria-labelledby="volume-heading">
+<style>
+.radio-volume{margin:0 0 20px;padding:14px;border:1px solid #52647f;border-radius:12px}
+.radio-volume h2{margin:0 0 12px;font-size:1.1rem}
+.radio-volume p{margin:8px 0}
+.radio-volume .volume-track{height:12px;margin:6px 0 10px;overflow:hidden;border-radius:6px;background:#34445a}
+.radio-volume .volume-fill{height:100%;width:0;background:#60d6ad}
+.radio-volume .volume-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.radio-volume button{margin:0;padding:9px 6px}
+.radio-volume button:disabled{opacity:.5}
+.radio-volume button[data-volume="volume-test"]{margin-top:10px}
+</style>
+<h2 id="volume-heading">Volume</h2>
+<div><span id="radio-volume-label">Current volume</span> <span id="radio-volume-value">—</span></div>
+<div id="radio-volume-meter" class="volume-track" role="meter" aria-labelledby="radio-volume-label"
+     aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <div id="radio-volume-fill" class="volume-fill"></div>
+</div>
+<div class="volume-actions">
+<button type="button" data-volume="quieter" disabled>Volume −</button>
+<button type="button" data-volume="louder" disabled>Volume +</button>
+</div>
+<p><span id="radio-volume-max-label">Maximum volume</span> <output id="radio-volume-max">—</output></p>
+<div id="radio-volume-max-meter" class="volume-track" role="meter" aria-labelledby="radio-volume-max-label"
+     aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <div id="radio-volume-max-fill" class="volume-fill"></div>
+</div>
+<div class="volume-actions">
+<button type="button" data-volume="max-quieter" disabled>Max −</button>
+<button type="button" data-volume="max-louder" disabled>Max +</button>
+</div>
+<button type="button" data-volume="volume-test" disabled>Test maximum for VOLUME_TEST_SECONDS seconds</button>
+<small id="radio-volume-status" role="status"></small>
+</section>
+<script>
+(() => {
+  const byId = id => document.getElementById(id);
+  const buttons = document.querySelectorAll('[data-volume]');
+  const status = byId('radio-volume-status');
+  let generation = 0;
+  let poll;
+  let commandError = '';
+  function showVolume(valueId, meterId, fillId, percent) {
+    byId(valueId).textContent = percent + '%';
+    byId(fillId).style.width = percent + '%';
+    byId(meterId).setAttribute('aria-valuenow', percent);
+  }
+  async function update(action) {
+    clearTimeout(poll);
+    const request = ++generation;
+    if (action) for (const button of buttons) button.disabled = true;
+    let interval = 1500;
+    try {
+      const options = action ? {method: 'POST', headers: {'X-Radio-Action': action}} : {};
+      const response = await fetch('/api/control', {...options, signal: AbortSignal.timeout(5000)});
+      if (!response.ok) throw new Error(await response.text());
+      const state = await response.json();
+      if (request !== generation) return;
+      showVolume('radio-volume-value', 'radio-volume-meter', 'radio-volume-fill', state.effectiveVolumePercent);
+      showVolume('radio-volume-max', 'radio-volume-max-meter', 'radio-volume-max-fill', state.maxVolumePercent);
+      const minimum = state.minVolumePercent;
+      const disabled = {
+        quieter: state.volumePercent <= minimum,
+        louder: state.volume >= Math.floor(state.maxVolumePercent * state.maxVolume / 100),
+        'max-quieter': state.maxVolumePercent <= minimum,
+        'max-louder': state.maxVolumePercent >= 100,
+        'volume-test': !state.canTestVolume || state.volumeTest
+      };
+      for (const button of buttons) button.disabled = disabled[button.dataset.volume];
+      if (action) commandError = '';
+      const message = commandError || (state.volumeTest ? 'Testing maximum volume…' : '');
+      if (status.textContent !== message) status.textContent = message;
+      if (state.volumeTest) interval = 150;
+    } catch (error) {
+      if (request !== generation) return;
+      if (action) commandError = error.message || 'Could not change the volume.';
+      status.textContent = commandError || 'Volume status unavailable.';
+    } finally {
+      if (request === generation) poll = setTimeout(update, interval);
+    }
+  }
+  for (const button of buttons) button.addEventListener('click', () => update(button.dataset.volume));
+  update();
+})();
+</script>
+<form method="post" action="/settings"><label for="hostname">Host name</label><input id="hostname" type="text" name="hostname" value="HOSTNAME_VALUE" minlength="1" maxlength="32" pattern="[a-z0-9]+([a-z0-9\-]*[a-z0-9])?" autocapitalize="none" spellcheck="false" oninput="this.value=this.value.toLowerCase()" required><small>Use 1-32 letters (a-z), digits or hyphens. Start and end with a letter or digit. Do not include .local.</small>)HTML"
 #if !P4RADIO_HEADLESS
     R"HTML(<label for="skin">Display skin</label><select id="skin" name="skin">SKIN_OPTIONS</select><small>Changes the screen layout immediately and remembers your choice.</small><label><input type="checkbox" name="volume_bar" value="1" VOLUME_CHECKED>Show volume bar</label><label><input type="checkbox" name="buffer_bar" value="1" BUFFER_CHECKED>Show buffer bar</label><label><input type="checkbox" name="power_meter" value="1" METER_CHECKED>Show power meter</label>)HTML"
 #endif
@@ -317,6 +404,7 @@ body{font:17px system-ui;background:#101827;color:#f3f6fb;margin:0;padding:24px}
             (rate == 0 ? std::string("Unlimited") : std::to_string(rate) + " kbit/s") + "</option>";
     }
     replace_all("BITRATE_OPTIONS", options);
+    replace_all("VOLUME_TEST_SECONDS", std::to_string(kVolumeTestSeconds));
     replace_all("HOSTNAME_VALUE", hostname_copy());
 #if !P4RADIO_HEADLESS
     replace_all("VOLUME_CHECKED", g_show_volume_bar.load() ? "checked" : "");
@@ -403,7 +491,7 @@ void start_setup_http()
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.server_port = kHttpPort;
     config.stack_size = 6144;
-    config.max_uri_handlers = 28;
+    config.max_uri_handlers = 31;
     // Phone probes and browser connections must not exhaust the small socket pool.
     config.lru_purge_enable = true;
     config.recv_wait_timeout = 5;
@@ -432,6 +520,7 @@ void start_setup_http()
     register_battery_http(g_http_server);
 #ifdef BOARD_JC_ESP32P4_M3_DEV
     register_rfid_http(g_http_server);
+    register_encoder_http(g_http_server);
 #endif
 #if !P4RADIO_HEADLESS
     register_advanced_http(g_http_server);

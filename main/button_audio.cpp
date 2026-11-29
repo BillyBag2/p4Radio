@@ -154,7 +154,7 @@ void click_task(void *)
                 continue;
             }
             if (volume_dirty.exchange(false) && g_speaker)
-                esp_codec_dev_set_out_vol(g_speaker, g_volume.load() * 10);
+                esp_codec_dev_set_out_vol(g_speaker, effective_volume_percent());
             if (g_speaker && radio_open && connecting &&
                 (tuning_in_progress() || xTaskGetTickCount() - last_radio_mix >= pdMS_TO_TICKS(100))) {
                 const size_t frames = std::min<size_t>(sample_rate / 50, sizeof(loop_pcm) / sizeof(loop_pcm[0]) / channels);
@@ -175,7 +175,7 @@ void click_task(void *)
                 const bool already_open = click_speaker_open;
                 if (already_open || esp_codec_dev_open(g_speaker, &info) == ESP_CODEC_DEV_OK) {
                     click_speaker_open = true;
-                    if (!already_open) esp_codec_dev_set_out_vol(g_speaker, g_volume.load() * 10);
+                    if (!already_open) esp_codec_dev_set_out_vol(g_speaker, effective_volume_percent());
                     sample_rate = 24000; channels = 1; sample_bits = 16;
                     if (connecting) {
                         const size_t bytes = 480 * sizeof(int16_t); // 20 ms at 24 kHz mono.
@@ -203,9 +203,13 @@ void lock_speaker() { if (speaker_mutex) xSemaphoreTake(speaker_mutex, portMAX_D
 void unlock_speaker() { if (speaker_mutex) xSemaphoreGive(speaker_mutex); }
 void request_preferences_save()
 {
-    volume_dirty.store(true);
     preferences_changed_at.store(xTaskGetTickCount());
     preferences_dirty.store(true);
+    request_volume_update();
+}
+void request_volume_update()
+{
+    volume_dirty.store(true);
     if (click_task_handle) xTaskNotifyGive(click_task_handle);
 }
 void request_connect_sound()
@@ -237,7 +241,7 @@ void mix_button_sound(uint8_t *pcm, size_t bytes)
     // The output task already holds the speaker lock. Apply volume on the next
     // PCM block instead of waiting for the background worker to win that lock.
     if (volume_dirty.exchange(false) && g_speaker)
-        esp_codec_dev_set_out_vol(g_speaker, g_volume.load() * 10);
+        esp_codec_dev_set_out_vol(g_speaker, effective_volume_percent());
     render(pcm, bytes);
 }
 void close_radio_speaker()

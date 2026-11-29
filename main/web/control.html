@@ -17,6 +17,7 @@ p{margin:0;color:#bfccde;overflow-wrap:anywhere}
 #bitrate{margin-top:6px}
 .levels{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 label{display:grid;gap:4px;color:#bfccde}
+.volume-label{display:flex;justify-content:space-between;gap:8px;color:#bfccde}
 meter{width:100%;height:14px;accent-color:#60d6ad}
 .controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 button{min-height:50px;border:1px solid #52647f;border-radius:10px;background:#26374d;color:#f3f6fb;font:700 1rem system-ui;cursor:pointer}
@@ -30,7 +31,7 @@ button:disabled{opacity:.5;cursor:default}
 <body>
 <main>
   <h1>p4Radio Control</h1>
-  <nav class="page-tabs" aria-label="Settings pages"><a href="/">Radio</a><a href="/control" aria-current="page">Control</a><a href="/battery">Battery</a>@RFID_TAB@<a href="/stations">Stations</a><a href="/wifi">Wi-Fi</a>@ADVANCED_TAB@</nav>
+  <nav class="page-tabs" aria-label="Settings pages"><a href="/">Radio</a><a href="/control" aria-current="page">Control</a><a href="/battery">Battery</a>@RFID_TAB@@ENCODER_TAB@<a href="/stations">Stations</a><a href="/wifi">Wi-Fi</a>@ADVANCED_TAB@</nav>
   <section class="panel" aria-label="Radio controls">
     <div class="readout">
       <h2 id="station">Radio</h2>
@@ -38,7 +39,9 @@ button:disabled{opacity:.5;cursor:default}
       <p id="bitrate"></p>
     </div>
     <div class="levels">
-      <label>Volume <meter id="volume" min="0" max="10" value="0"></meter></label>
+      <label><span class="volume-label">Volume <span id="volume-percent">—</span></span>
+        <meter id="volume" min="0" max="100" value="0"></meter>
+      </label>
       <label>Buffer <meter id="buffer" min="0" max="100" value="0"></meter></label>
     </div>
     <div class="controls">
@@ -84,7 +87,8 @@ async function update(action) {
     byId('station').textContent = state.station || 'No station selected';
     if (byId('status').textContent !== state.status) byId('status').textContent = state.status;
     byId('bitrate').textContent = state.bitrate > 0 && !state.off ? state.bitrate + ' kbit/s' : '';
-    byId('volume').value = state.volume;
+    byId('volume').value = state.volumePercent;
+    byId('volume-percent').textContent = state.volumePercent + '%';
     byId('buffer').value = state.off ? 0 : state.buffer;
     power.textContent = state.off ? 'ON' : 'OFF';
     power.dataset.action = state.off ? 'resume' : 'off';

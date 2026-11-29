@@ -45,7 +45,7 @@ bool open_speaker(const esp_audio_simple_dec_info_t &info)
         ESP_LOGE(kTag, "Speaker codec open failed for %lu Hz", static_cast<unsigned long>(info.sample_rate));
         return false;
     }
-    esp_codec_dev_set_out_vol(g_speaker, g_volume.load() * 10);
+    esp_codec_dev_set_out_vol(g_speaker, effective_volume_percent());
     set_button_audio_format(info.sample_rate, info.channel, info.bits_per_sample);
     unlock_speaker();
     return true;

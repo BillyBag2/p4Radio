@@ -4,7 +4,6 @@ namespace p4radio {
 
 std::atomic<int> g_station{0};
 std::atomic<uint32_t> g_station_token{0};
-std::atomic<int> g_volume{5};
 std::atomic<int> g_max_bitrate_kbps{0};
 #if !P4RADIO_HEADLESS
 std::atomic<bool> g_show_volume_bar{false};

@@ -1,6 +1,7 @@
 #include "radio.hpp"
 #include "battery.hpp"
 #ifdef BOARD_JC_ESP32P4_M3_DEV
+#include "encoder.hpp"
 #include "rfid.hpp"
 #endif
 #include "button_audio.hpp"
@@ -44,6 +45,7 @@ extern "C" void app_main(void)
 #endif
 #ifdef BOARD_JC_ESP32P4_M3_DEV
     restore_rfid_preference();
+    restore_encoder_settings();
 #endif
     const bool network_ready = ensure_network_stack();
     if (!network_ready) {
