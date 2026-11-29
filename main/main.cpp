@@ -1,5 +1,8 @@
 #include "radio.hpp"
 #include "battery.hpp"
+#ifdef BOARD_JC_ESP32P4_M3_DEV
+#include "rfid.hpp"
+#endif
 #include "button_audio.hpp"
 #include "esp_log.h"
 #include "freertos/task.h"
@@ -38,6 +41,9 @@ extern "C" void app_main(void)
     initialize_button_audio();
 #if !P4RADIO_HEADLESS
     build_ui();
+#endif
+#ifdef BOARD_JC_ESP32P4_M3_DEV
+    restore_rfid_preference();
 #endif
     const bool network_ready = ensure_network_stack();
     if (!network_ready) {

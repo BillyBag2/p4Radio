@@ -51,6 +51,9 @@ The GUITION RC522 test page and SPI2 driver are included in both build modes.
 The pin assignments live in `main/boards/jc_esp32p4_m3_dev/rfid.cpp`.
 Only this board registers `/rfid` and `/api/rfid`. A low-priority task owns
 the reader and its SPI bus, polling roughly twice a second while enabled.
+Its master setting is stored in `p4radio/rfid_enabled`. Classic 1K station
+cards use authenticated data blocks in sectors 1–3, with a versioned record
+and CRC. The worker verifies writes and erases by reading the blocks back.
 The `jc8012`, `esp32s3` and `linux` rows describe planned ports.
 
 A generated `build/active-board` marker makes other cached builds reconfigure

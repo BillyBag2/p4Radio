@@ -20,10 +20,18 @@ output{font-family:monospace;overflow-wrap:anywhere}
 <h1>RFID</h1>
 <nav class="page-tabs" aria-label="Settings pages"><a href="/">Radio</a><a href="/control">Control</a><a href="/battery">Battery</a><a href="/rfid" aria-current="page">RFID</a><a href="/stations">Stations</a><a href="/wifi">Wi-Fi</a>@ADVANCED_TAB@</nav>
 <p id="status" role="status">Checking reader status…</p>
-<button id="start" disabled>Enable reader</button>
-<button id="stop" disabled>Disable reader</button>
+<p><label><input id="enabled" type="checkbox" disabled> Enable RFID</label></p>
+<button id="retry" hidden>Retry reader</button>
 <p id="error" role="alert" hidden></p>
 <p>Last tag UID <output id="uid" aria-live="polite">—</output></p>
+<p>Tag type <output id="type" aria-live="polite">—</output></p>
+<p>ATQA <output id="atqa">—</output> · SAK <output id="sak">—</output></p>
+<p>Card station <output id="station">—</output></p>
+<p id="card-status"></p>
+<p>Current station <output id="currentStation">—</output></p>
+<button id="write" disabled>Write current station</button>
+<button id="erase" disabled>Erase station from card</button>
+<p id="operation" role="status"></p>
 <h2>RC522 wiring</h2>
 <p>GUITION JC-ESP32P4-M3-DEV, JP1 expansion header. SPI mode 0 at 1 MHz. Use 3.3 V and present one ISO/IEC 14443-A tag at a time.</p>
 <table>
@@ -42,39 +50,70 @@ output{font-family:monospace;overflow-wrap:anywhere}
 </main>
 <script>
 const byId = id => document.getElementById(id);
-const start = byId('start');
-const stop = byId('stop');
+const enabled = byId('enabled');
+const retry = byId('retry');
+const write = byId('write');
+const erase = byId('erase');
 const status = byId('status');
-const uid = byId('uid');
+const tagFields = ['uid', 'type', 'atqa', 'sak', 'station', 'currentStation'].map(key => [key, byId(key)]);
 const error = byId('error');
 const messages = {
   off: 'Reader disabled.',
   starting: 'Starting reader…',
   scanning: 'Scanning for tags.',
-  error: 'Reader unavailable. Check wiring and enable it again.'
+  error: 'Reader unavailable. Check wiring and retry.'
+};
+const cardMessages = {
+  blank: 'Blank card ready to write.',
+  station: 'p4Radio station card.',
+  incomplete: 'Incomplete p4Radio record. Erase it before writing again.',
+  other: 'Card already contains other data.',
+  unreadable: 'Could not read the card. Use a blank Classic 1K card with the factory key.',
+  unsupported: 'Station storage requires a MIFARE Classic 1K compatible card.'
+};
+const operationMessages = {
+  pending: 'Keep the card against the reader…',
+  written: 'Station written and verified.',
+  erased: 'Station erased and verified.',
+  rejected: 'Card changed or is no longer eligible. Present the same card and retry.',
+  failed: 'Could not verify the operation. Present the card again to check its contents.'
 };
 let polling;
 let commandError = false;
+let targetUid = '';
 
-async function update(action) {
+async function update(action, uid) {
   clearTimeout(polling);
-  start.disabled = stop.disabled = true;
+  enabled.disabled = retry.disabled = write.disabled = erase.disabled = true;
   try {
     const options = action ? {method: 'POST', headers: {'X-RFID-Action': action}} : {};
+    if (uid) options.headers['X-RFID-UID'] = uid;
     const response = await fetch('/api/rfid', {...options, signal: AbortSignal.timeout(5000)});
-    if (!response.ok) throw new Error('RFID request failed');
+    if (!response.ok) throw new Error(await response.text());
     const current = await response.json();
     if (status.textContent !== messages[current.state]) status.textContent = messages[current.state];
-    const displayUid = current.uid || '—';
-    if (uid.textContent !== displayUid) uid.textContent = displayUid;
-    start.disabled = current.state === 'starting' || current.state === 'scanning';
-    stop.disabled = current.state === 'off';
+    for (const [key, output] of tagFields) {
+      const value = current[key] || '—';
+      if (output.textContent !== value) output.textContent = value;
+    }
+    const pending = current.operation === 'pending';
+    const ready = current.state === 'scanning' && current.present && !pending;
+    enabled.checked = current.state !== 'off';
+    enabled.disabled = pending;
+    retry.hidden = current.state !== 'error';
+    retry.disabled = false;
+    write.disabled = !ready || current.card !== 'blank' || !current.currentStation;
+    erase.disabled = !ready || !['station', 'incomplete'].includes(current.card);
+    targetUid = ready ? current.uid : '';
+    byId('card-status').textContent = current.present ? cardMessages[current.card] || '' : '';
+    const operationText = operationMessages[current.operation] || '';
+    if (byId('operation').textContent !== operationText) byId('operation').textContent = operationText;
     if (action) commandError = false;
     error.hidden = !commandError;
-  } catch {
+  } catch (failure) {
     if (action) {
       commandError = true;
-      error.textContent = 'Could not change the reader state.';
+      error.textContent = failure.message || 'RFID request failed.';
       error.hidden = false;
     } else {
       status.textContent = 'Could not read the reader state.';
@@ -84,8 +123,12 @@ async function update(action) {
   }
 }
 
-start.addEventListener('click', () => update('enable'));
-stop.addEventListener('click', () => update('disable'));
+enabled.addEventListener('change', () => update(enabled.checked ? 'enable' : 'disable'));
+retry.addEventListener('click', () => update('enable'));
+write.addEventListener('click', () => update('write', targetUid));
+erase.addEventListener('click', () => {
+  if (confirm('Are you sure you want to erase the p4Radio station data from this card?')) update('erase', targetUid);
+});
 update();
 </script>
 </body>

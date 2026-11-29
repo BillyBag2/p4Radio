@@ -1,4 +1,7 @@
 #include "rfid.hpp"
+#include "button_audio.hpp"
+#include "station_catalog.hpp"
+#include "station_rules.hpp"
 
 #include "driver/gpio.h"
 #include "driver/spi_master.h"
@@ -6,6 +9,9 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include <cstdint>
+#include <algorithm>
+#include <array>
+#include <cstring>
 #include <span>
 
 namespace p4radio {
@@ -21,11 +27,24 @@ constexpr uint8_t kAntennaEnable = 0x03;
 
 // MFRC522 register addresses, before encoding the SPI address byte.
 enum Register : uint8_t {
-    Command = 0x01, ComIrq = 0x04, Error = 0x06, FifoData = 0x09,
+    Command = 0x01, ComIrq = 0x04, Error = 0x06, Status2 = 0x08, FifoData = 0x09,
     FifoLevel = 0x0a, Control = 0x0c, BitFraming = 0x0d,
     TxMode = 0x12, RxMode = 0x13, TxControl = 0x14, TxAsk = 0x15,
     Version = 0x37,
 };
+
+struct ProgramJob {
+    char uid[30]{};
+    char station[97]{};
+    bool erase = false;
+};
+
+// Data blocks in three sectors. The manufacturer block and sector trailers
+// are excluded from every write and erase.
+constexpr std::array<uint8_t, 9> kBlocks{4, 5, 6, 8, 9, 10, 12, 13, 14};
+constexpr std::array<uint8_t, 4> kMagic{'P', '4', 'R', 'D'};
+constexpr size_t kHeaderSize = 8;
+using CardData = std::array<uint8_t, kBlocks.size() * 16>;
 
 void wait_ms(unsigned ms)
 {
@@ -43,6 +62,40 @@ uint16_t crc_a(std::span<const uint8_t> bytes)
             crc = (crc >> 1) ^ ((crc & 1) ? 0x8408 : 0);
     }
     return crc;
+}
+
+void append_crc(std::span<uint8_t> frame)
+{
+    const size_t payload_size = frame.size() - 2;
+    const uint16_t crc = crc_a(frame.first(payload_size));
+    frame[payload_size] = crc & 0xff;
+    frame[payload_size + 1] = crc >> 8;
+}
+
+bool valid_crc(std::span<const uint8_t> frame)
+{
+    const size_t size = frame.size();
+    return crc_a(frame.first(size - 2)) == (frame[size - 2] | (frame[size - 1] << 8));
+}
+
+void decode_card(const CardData &data, RfidStatus &tag)
+{
+    if (std::ranges::all_of(data, [](uint8_t byte) { return byte == 0; })) {
+        tag.card = RfidCard::Blank;
+        return;
+    }
+    if (!std::ranges::equal(kMagic, std::span(data).first<4>()) || data[4] != 1) {
+        tag.card = RfidCard::Other;
+        return;
+    }
+    tag.card = RfidCard::Incomplete;
+    const size_t length = data[5];
+    if (length >= sizeof(tag.station)) return;
+    const auto name = std::string_view(reinterpret_cast<const char *>(data.data() + kHeaderSize), length);
+    if (!station_rules::valid_name(name) ||
+        crc_a(std::span(data).subspan(kHeaderSize, length)) != (data[6] | (data[7] << 8))) return;
+    std::memcpy(tag.station, name.data(), name.size());
+    tag.card = RfidCard::Station;
 }
 
 bool configure_reset_pin()
@@ -100,23 +153,41 @@ public:
         if (bus_started_) spi_bus_free(kHost);
     }
 
-    bool scan(RfidStatus &status)
+    bool scan(RfidStatus &status, const ProgramJob &job, RfidOperation &operation)
     {
         write(TxControl, tx_control_idle_ | kAntennaEnable);
         wait_ms(5);
         uint8_t uid[10];
-        const unsigned length = read_uid(uid);
-        write(TxControl, tx_control_idle_);
-        if (failed_) return false;
+        RfidStatus tag{.state = RfidState::Scanning};
+        const unsigned length = read_uid(uid, tag);
+        status.present = length != 0;
         if (length) {
+            tag.present = true;
             constexpr char hex[] = "0123456789ABCDEF";
             for (unsigned i = 0; i < length; ++i) {
-                status.uid[3 * i] = hex[uid[i] >> 4];
-                status.uid[3 * i + 1] = hex[uid[i] & 0x0f];
-                status.uid[3 * i + 2] = i + 1 == length ? '\0' : ':';
+                tag.uid[3 * i] = hex[uid[i] >> 4];
+                tag.uid[3 * i + 1] = hex[uid[i] & 0x0f];
+                tag.uid[3 * i + 2] = i + 1 == length ? '\0' : ':';
             }
+            if (tag.sak == 0x08) {
+                const std::span<const uint8_t, 4> auth_uid(uid + length - 4, 4);
+                if (job.uid[0] || std::strcmp(tag.uid, status.uid) ||
+                    status.card == RfidCard::Unreadable || reread_) {
+                    read_station_card(tag, auth_uid, job, operation);
+                } else {
+                    tag.card = status.card;
+                    std::memcpy(tag.station, status.station, sizeof(tag.station));
+                }
+            } else {
+                tag.card = RfidCard::Unsupported;
+            }
+            status = tag;
         }
-        return true;
+        if (job.uid[0] && operation == RfidOperation::Pending) operation = RfidOperation::Rejected;
+        reread_ = !length;
+        write(Status2, read(Status2) & ~0x08); // Stop MIFARE Crypto1 before the next selection.
+        write(TxControl, tx_control_idle_);
+        return !failed_;
     }
 
 private:
@@ -135,7 +206,8 @@ private:
     uint8_t read(Register reg) { return transfer(0x80 | (reg << 1), 0); }
     void write(Register reg, uint8_t value) { transfer(reg << 1, value); }
 
-    bool exchange(std::span<const uint8_t> tx, std::span<uint8_t> rx, uint8_t last_bits = 0)
+    bool exchange(std::span<const uint8_t> tx, std::span<uint8_t> rx,
+                  uint8_t last_bits = 0, uint8_t rx_bits = 0)
     {
         write(Command, 0x00); // Idle.
         write(ComIrq, 0x7f);
@@ -153,7 +225,7 @@ private:
             vTaskDelay(1);
         }
         const bool complete = !failed_ && (irq & 0x20) && !(read(Error) & 0xdf) &&
-            read(FifoLevel) == rx.size() && !(read(Control) & 7);
+            read(FifoLevel) == rx.size() && (read(Control) & 7) == rx_bits;
         if (complete) {
             for (auto &byte : rx) byte = read(FifoData);
         }
@@ -161,7 +233,130 @@ private:
         return complete && !failed_;
     }
 
-    unsigned read_uid(std::span<uint8_t, 10> uid)
+    bool authenticate(uint8_t block, std::span<const uint8_t, 4> uid)
+    {
+        // Use the transport Key A on blank cards dedicated to p4Radio.
+        const uint8_t frame[] = {0x60, block, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+                                 uid[0], uid[1], uid[2], uid[3]};
+        write(Command, 0);
+        write(ComIrq, 0x7f);
+        write(FifoLevel, 0x80);
+        for (uint8_t byte : frame) write(FifoData, byte);
+        write(Command, 0x0e); // MFAuthent.
+        const int64_t deadline = esp_timer_get_time() + 35'000;
+        uint8_t irq = 0;
+        while (!failed_ && esp_timer_get_time() < deadline) {
+            irq = read(ComIrq);
+            if (irq & 0x12) break;
+            vTaskDelay(1);
+        }
+        const bool authenticated = (irq & 0x10) && !(irq & 0x02) && (read(Status2) & 0x08);
+        write(Command, 0);
+        return authenticated && !failed_;
+    }
+
+    bool read_block(uint8_t block, std::span<uint8_t, 16> data)
+    {
+        uint8_t frame[] = {0x30, block, 0, 0};
+        append_crc(frame);
+        uint8_t response[18];
+        if (!exchange(frame, response) || !valid_crc(response)) return false;
+        std::copy_n(response, data.size(), data.begin());
+        return true;
+    }
+
+    bool write_block(uint8_t block, std::span<const uint8_t, 16> data)
+    {
+        uint8_t address[] = {0xa0, block, 0, 0};
+        append_crc(address);
+        uint8_t ack[1];
+        if (!exchange(address, ack, 0, 4) || (ack[0] & 0x0f) != 0x0a) return false;
+        uint8_t frame[18];
+        std::ranges::copy(data, frame);
+        append_crc(frame);
+        return exchange(frame, ack, 0, 4) && (ack[0] & 0x0f) == 0x0a;
+    }
+
+    bool read_card(CardData &data, std::span<const uint8_t, 4> uid)
+    {
+        for (size_t i = 0; i < kBlocks.size(); ++i) {
+            if (i % 3 == 0 && !authenticate(kBlocks[i], uid)) return false;
+            if (!read_block(kBlocks[i], std::span(data).subspan(i * 16).first<16>())) return false;
+        }
+        return true;
+    }
+
+    bool update_card(const CardData &data, std::span<const uint8_t, 4> uid)
+    {
+        const auto header = std::span(data).first<16>();
+        // Invalidate the record before changing the remaining blocks.
+        std::array<uint8_t, 16> incomplete{};
+        std::ranges::copy(kMagic, incomplete.begin());
+        incomplete[4] = 1;
+        if (!authenticate(kBlocks[0], uid) || !write_block(kBlocks[0], incomplete)) return false;
+        for (size_t i = 1; i < kBlocks.size(); ++i) {
+            if ((i == 1 || i % 3 == 0) && !authenticate(kBlocks[i], uid)) return false;
+            if (!write_block(kBlocks[i], std::span(data).subspan(i * 16).first<16>())) return false;
+        }
+        return authenticate(kBlocks[0], uid) && write_block(kBlocks[0], header);
+    }
+
+    void read_station_card(RfidStatus &tag, std::span<const uint8_t, 4> uid,
+                           const ProgramJob &job, RfidOperation &operation)
+    {
+        CardData data{};
+        tag.card = RfidCard::Unreadable;
+        if (!read_card(data, uid)) return;
+        decode_card(data, tag);
+        if (!job.uid[0] || std::strcmp(tag.uid, job.uid)) return;
+        const bool allowed = job.erase ? tag.card == RfidCard::Station || tag.card == RfidCard::Incomplete
+                                       : tag.card == RfidCard::Blank;
+        if (!allowed) return;
+
+        CardData expected{};
+        if (!job.erase) {
+            const size_t length = std::strlen(job.station);
+            std::ranges::copy(kMagic, expected.begin());
+            expected[4] = 1;
+            expected[5] = length;
+            std::memcpy(expected.data() + kHeaderSize, job.station, length);
+            const uint16_t crc = crc_a(std::span(expected).subspan(kHeaderSize, length));
+            expected[6] = crc & 0xff;
+            expected[7] = crc >> 8;
+        }
+        if (!update_card(expected, uid) || !read_card(data, uid) || data != expected) {
+            operation = RfidOperation::Failed;
+            tag.card = RfidCard::Unreadable;
+            tag.station[0] = '\0';
+            return;
+        }
+        tag.station[0] = '\0';
+        decode_card(data, tag);
+        operation = job.erase ? RfidOperation::Erased : RfidOperation::Written;
+    }
+
+    RfidModel read_ntag_model()
+    {
+        uint8_t command[] = {0x60, 0, 0}; // GET_VERSION followed by CRC-A.
+        const uint16_t crc = crc_a({command, 1});
+        command[1] = crc & 0xff;
+        command[2] = crc >> 8;
+        uint8_t version[10];
+        if (!exchange(command, version) ||
+            crc_a({version, 8}) != (version[8] | (version[9] << 8)) ||
+            version[0] != 0x00 || version[1] != 0x04 || version[2] != 0x04 ||
+            version[3] != 0x02 || version[4] != 0x01 || version[5] != 0x00 ||
+            version[7] != 0x03) return RfidModel::Unknown;
+
+        switch (version[6]) {
+        case 0x0f: return RfidModel::Ntag213;
+        case 0x11: return RfidModel::Ntag215;
+        case 0x13: return RfidModel::Ntag216;
+        default: return RfidModel::Unknown;
+        }
+    }
+
+    unsigned read_uid(std::span<uint8_t, 10> uid, RfidStatus &status)
     {
         const uint8_t request[] = {0x26}; // Seven-bit REQA.
         uint8_t atqa[2];
@@ -184,7 +379,16 @@ private:
             const bool more = (sak[0] & 0x04) != 0;
             if (more && (cascade == 0x97 || serial[0] != 0x88)) return 0;
             for (unsigned i = more ? 1 : 0; i < 4; ++i) uid[length++] = serial[i];
-            if (!more) return length;
+            if (!more) {
+                const uint16_t answer = atqa[0] | (atqa[1] << 8);
+                const auto model = answer == 0x0044 && sak[0] == 0
+                    ? read_ntag_model() : RfidModel::Unknown;
+                if (failed_) return 0;
+                status.atqa = answer;
+                status.sak = sak[0];
+                status.model = model;
+                return length;
+            }
         }
         return 0;
     }
@@ -193,18 +397,24 @@ private:
     bool bus_started_ = false;
     bool failed_ = false;
     uint8_t tx_control_idle_ = 0;
+    bool reread_ = true;
 };
 
 portMUX_TYPE status_lock = portMUX_INITIALIZER_UNLOCKED;
 RfidStatus status;
+ProgramJob pending_job;
+RfidOperation operation_result = RfidOperation::Idle;
 unsigned requested_session = 0;
-TaskHandle_t worker = nullptr; // Accessed only by the HTTP task.
+TaskHandle_t worker = nullptr; // Accessed at startup and by the HTTP task.
 
 bool publish(unsigned session, const RfidStatus &update)
 {
     portENTER_CRITICAL(&status_lock);
     const bool current = session == requested_session && status.state != RfidState::Off;
-    if (current) status = update;
+    if (current) {
+        status = update;
+        status.operation = operation_result;
+    }
     portEXIT_CRITICAL(&status_lock);
     return current;
 }
@@ -232,10 +442,46 @@ void poll_reader(void *)
 
         Reader reader;
         RfidStatus reading{.state = RfidState::Scanning};
+        char last_present_uid[30]{};
+        unsigned misses = 0;
         if (!reader.start()) reading.state = RfidState::Error;
         while (publish(session, reading) && reading.state == RfidState::Scanning) {
-            if (!reader.scan(reading)) reading.state = RfidState::Error;
-            if (!publish(session, reading) || reading.state == RfidState::Error) break;
+            ProgramJob job;
+            portENTER_CRITICAL(&status_lock);
+            if (session == requested_session) job = pending_job;
+            portEXIT_CRITICAL(&status_lock);
+
+            auto operation = RfidOperation::Pending;
+            if (!reader.scan(reading, job, operation)) reading.state = RfidState::Error;
+            bool save = false;
+            portENTER_CRITICAL(&status_lock);
+            const bool current = requested_session == session;
+            if (current && (job.uid[0] || (reading.state == RfidState::Error && pending_job.uid[0]))) {
+                pending_job = {};
+                operation_result = reading.state == RfidState::Error ? RfidOperation::Failed : operation;
+            }
+            if (reading.present) {
+                misses = 0;
+                if (reading.card != RfidCard::Unreadable && std::strcmp(last_present_uid, reading.uid)) {
+                    std::strcpy(last_present_uid, reading.uid);
+                    if (session == requested_session && reading.state == RfidState::Scanning &&
+                        !job.uid[0] && reading.card == RfidCard::Station &&
+                        select_enabled_station_by_name(reading.station)) {
+                        g_playback_requested.store(true);
+                        if (g_sleep_requested.load()) g_resume_requested.store(true);
+                        save = true;
+                    }
+                }
+            } else if (misses < 2 && ++misses == 2) {
+                last_present_uid[0] = '\0';
+            }
+            if (current) {
+                status = reading;
+                status.operation = operation_result;
+            }
+            portEXIT_CRITICAL(&status_lock);
+            if (save) request_preferences_save();
+            if (!current || reading.state == RfidState::Error) break;
             ulTaskNotifyTake(pdTRUE, kPollInterval);
         }
     }
@@ -245,8 +491,12 @@ void poll_reader(void *)
 esp_err_t board_rfid_enable(bool enable)
 {
     if (enable && !worker &&
-        xTaskCreate(poll_reader, "rfid", 3072, nullptr, tskIDLE_PRIORITY + 1, &worker) != pdPASS)
+        xTaskCreate(poll_reader, "rfid", 4096, nullptr, tskIDLE_PRIORITY + 1, &worker) != pdPASS) {
+        portENTER_CRITICAL(&status_lock);
+        status = {.state = RfidState::Error};
+        portEXIT_CRITICAL(&status_lock);
         return ESP_ERR_NO_MEM;
+    }
 
     portENTER_CRITICAL(&status_lock);
     const bool change = enable
@@ -255,12 +505,32 @@ esp_err_t board_rfid_enable(bool enable)
     if (change) {
         ++requested_session;
         status = {.state = enable ? RfidState::Starting : RfidState::Off};
+        pending_job = {};
+        operation_result = RfidOperation::Idle;
     }
     portEXIT_CRITICAL(&status_lock);
-    if (change) xTaskNotifyGive(worker);
+    if (change && worker) xTaskNotifyGive(worker);
     return ESP_OK;
 }
 
+esp_err_t board_rfid_program(const char *uid, const char *station, bool erase)
+{
+    if (!erase && !station_rules::valid_name(station)) return ESP_ERR_INVALID_ARG;
+    portENTER_CRITICAL(&status_lock);
+    const bool allowed = erase ? status.card == RfidCard::Station || status.card == RfidCard::Incomplete
+                               : status.card == RfidCard::Blank;
+    const bool ready = status.state == RfidState::Scanning && status.present &&
+        allowed && operation_result != RfidOperation::Pending && !std::strcmp(uid, status.uid);
+    if (ready) {
+        std::strcpy(pending_job.uid, uid);
+        std::strcpy(pending_job.station, station);
+        pending_job.erase = erase;
+        operation_result = status.operation = RfidOperation::Pending;
+    }
+    portEXIT_CRITICAL(&status_lock);
+    if (ready) xTaskNotifyGive(worker);
+    return ready ? ESP_OK : ESP_ERR_INVALID_STATE;
+}
 RfidStatus board_rfid_status()
 {
     portENTER_CRITICAL(&status_lock);

@@ -182,11 +182,26 @@ in both headless and display builds. Wire it to the board's JP1 expansion header
 | 3.3V | 18 | 3.3 V supply |
 | IRQ | — | Leave disconnected |
 
-Open **RFID** at `http://<hostname>.local/rfid` and select **Enable reader**.
+Open **RFID** at `http://<hostname>.local/rfid` and turn on **Enable RFID**.
+The master switch defaults to off and remembers its setting across power loss.
+The reader keeps scanning while enabled, even with the page closed.
 Hold one 13.56 MHz ISO/IEC 14443-A tag near the reader until its UID appears.
-The page shows the last UID read during the current session. **Disable reader**
-clears the UID and stops scanning. The reader starts disabled after a reboot
-and keeps scanning if you close the page while it is enabled.
+The page shows the last UID, tag type, and the ATQA and SAK response codes.
+It checks the version response for NTAG213, NTAG215, and NTAG216 and shows
+the compatible family when the activation codes are shared.
+
+To store a station, select it on the radio and hold a blank MIFARE Classic 1K
+compatible card against the reader. Wait for **Blank card ready to write**,
+then select **Write current station** and keep the card in place until the
+page confirms the write. The card needs factory Key A and zero-filled data
+blocks in sectors 1–3. **Erase station from card** asks for confirmation,
+clears the p4Radio data blocks, and verifies they are blank. Manufacturer
+data, sector trailers, and the other sectors are left intact.
+
+Present a programmed card to tune to an exact, unique enabled station name.
+A valid card also resumes the radio from OFF. Blank cards and names that are
+missing, muted, or ambiguous leave playback alone. Lift the card before
+presenting it again. A renamed station requires erasing and rewriting its card.
 
 ### Battery management
 
