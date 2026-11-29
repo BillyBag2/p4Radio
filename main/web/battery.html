@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battery - p4Radio</title>
+<link rel="stylesheet" href="/navigation.css">
+<style>
+body{background:#101827;color:#f3f6fb;font:17px system-ui;margin:0;padding:24px}
+main{background:#1b2638;border-radius:18px;margin:auto;max-width:480px;padding:24px}
+h1{margin-top:0}
+dl div:not([hidden]){display:flex;justify-content:space-between;padding:8px 0;gap:12px}
+dd{margin:0;font-weight:bold}
+label:not([hidden]){display:flex;justify-content:space-between;align-items:center;margin:16px 0;gap:12px}
+select{font:inherit;padding:8px;border-radius:8px}
+small{color:#c4cede}
+</style>
+</head>
+<body>
+<main>
+<h1>Battery</h1>
+<nav class="page-tabs" aria-label="Settings pages"><a href="/">Radio</a><a href="/control">Control</a><a href="/battery" aria-current="page">Battery</a>@RFID_TAB@<a href="/stations">Stations</a><a href="/wifi">Wi-Fi</a>@ADVANCED_TAB@</nav>
+<p id="status" role="status">Reading battery status…</p>
+<dl>
+<div id="voltage" hidden><dt>Voltage</dt><dd></dd></div>
+<div id="percentage" hidden><dt>Estimated charge</dt><dd></dd></div>
+<div id="current" hidden><dt>Battery current</dt><dd></dd></div>
+</dl>
+<label id="charge_enable" hidden>Charger <select disabled><option value="disable">Off</option><option value="enable">On</option></select></label>
+<label id="charge_rate" hidden>Charge rate <select disabled><option value="low">Low</option><option value="high">High</option></select></label>
+<small id="estimate" hidden>Charge is estimated from voltage and can vary with load.</small>
+<p id="presence-note" hidden>This board cannot tell whether a battery is fitted.</p>
+<p id="error" role="alert" hidden></p>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const controls = [...document.querySelectorAll('select')];
+const error = byId('error');
+let timer;
+let commandFailed = false;
+
+function showReading(key, supported, value) {
+  const row = byId(key);
+  row.hidden = !supported;
+  row.querySelector('dd').textContent = value ?? '—';
+}
+
+function showControl(key, supported, value, available) {
+  const row = byId(key);
+  row.hidden = !supported;
+  const select = row.querySelector('select');
+  select.value = value;
+  select.disabled = !available || !value;
+}
+
+async function update(action) {
+  clearTimeout(timer);
+  controls.forEach(control => control.disabled = true);
+  try {
+    const options = action
+      ? {method: 'POST', headers: {'X-Battery-Action': action}}
+      : {cache: 'no-store'};
+    const response = await fetch('/api/battery', options);
+    if (!response.ok) throw new Error('Battery request failed');
+    const state = await response.json();
+    const caps = state.capabilities;
+    const message = state.read_error ? 'Battery readings are unavailable.'
+      : !caps.voltage ? 'Battery monitoring is unavailable on this board.'
+      : state.present === false ? 'No battery detected.' : '';
+    byId('status').textContent = message;
+    byId('status').hidden = !message;
+    showReading('voltage', caps.voltage, state.millivolts == null ? null : (state.millivolts / 1000).toFixed(2) + ' V');
+    showReading('percentage', caps.percentage, state.percentage == null ? null : state.percentage + '%');
+    showReading('current', caps.current, state.milliamps == null ? null :
+      Math.abs(state.milliamps) + ' mA' + (state.milliamps < 0 ? ' charging' : state.milliamps > 0 ? ' discharging' : ''));
+    showControl('charge_enable', caps.charge_enable, state.charge_enabled == null ? '' : state.charge_enabled ? 'enable' : 'disable', !state.read_error && state.present !== false);
+    showControl('charge_rate', caps.charge_rate, state.high_rate == null ? '' : state.high_rate ? 'high' : 'low', !state.read_error && state.present !== false);
+    byId('estimate').hidden = !caps.percentage;
+    byId('presence-note').hidden = !caps.voltage || state.read_error || state.present != null;
+    if (action) commandFailed = false;
+    if (!commandFailed) error.hidden = true;
+    if (caps.voltage) timer = setTimeout(update, 3000);
+  } catch {
+    controls.forEach(control => control.disabled = true);
+    if (action) commandFailed = true;
+    error.textContent = action ? 'The radio could not confirm the charger setting.' : 'Battery status is unavailable.';
+    error.hidden = false;
+    timer = setTimeout(update, 3000);
+  }
+}
+
+for (const control of controls) control.addEventListener('change', () => update(control.value));
+update();
+</script>
+</body>
+</html>

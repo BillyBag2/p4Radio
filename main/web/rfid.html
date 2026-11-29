@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RFID - p4Radio</title>
+<link rel="stylesheet" href="/navigation.css">
+<style>
+body{background:#101827;color:#f3f6fb;font:17px system-ui;margin:0;padding:24px}
+main{background:#1b2638;border-radius:18px;margin:auto;max-width:480px;padding:24px}
+h1{margin-top:0}
+button{background:#60d6ad;border:0;border-radius:9px;color:#101827;font:inherit;font-weight:bold;padding:10px 14px}
+table{border-collapse:collapse;width:100%;text-align:left}
+th,td{border-bottom:1px solid #45546b;padding:6px}
+output{font-family:monospace;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<h1>RFID</h1>
+<nav class="page-tabs" aria-label="Settings pages"><a href="/">Radio</a><a href="/control">Control</a><a href="/battery">Battery</a><a href="/rfid" aria-current="page">RFID</a><a href="/stations">Stations</a><a href="/wifi">Wi-Fi</a>@ADVANCED_TAB@</nav>
+<p id="status" role="status">Checking reader status…</p>
+<button id="start" disabled>Enable reader</button>
+<button id="stop" disabled>Disable reader</button>
+<p id="error" role="alert" hidden></p>
+<p>Last tag UID <output id="uid" aria-live="polite">—</output></p>
+<h2>RC522 wiring</h2>
+<p>GUITION JC-ESP32P4-M3-DEV, JP1 expansion header. SPI mode 0 at 1 MHz. Use 3.3 V and present one ISO/IEC 14443-A tag at a time.</p>
+<table>
+<thead><tr><th scope="col">RC522</th><th scope="col">JP1 pin</th><th scope="col">Signal</th></tr></thead>
+<tbody>
+<tr><td>SDA / SS</td><td>19</td><td>GPIO32 (chip select)</td></tr>
+<tr><td>SCK</td><td>10</td><td>GPIO47</td></tr>
+<tr><td>MOSI</td><td>12</td><td>GPIO46</td></tr>
+<tr><td>MISO</td><td>14</td><td>GPIO45</td></tr>
+<tr><td>RST</td><td>21</td><td>GPIO33</td></tr>
+<tr><td>GND</td><td>16</td><td>Ground</td></tr>
+<tr><td>3.3V</td><td>18</td><td>3.3 V</td></tr>
+<tr><td>IRQ</td><td>—</td><td>Leave disconnected</td></tr>
+</tbody>
+</table>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const start = byId('start');
+const stop = byId('stop');
+const status = byId('status');
+const uid = byId('uid');
+const error = byId('error');
+const messages = {
+  off: 'Reader disabled.',
+  starting: 'Starting reader…',
+  scanning: 'Scanning for tags.',
+  error: 'Reader unavailable. Check wiring and enable it again.'
+};
+let polling;
+let commandError = false;
+
+async function update(action) {
+  clearTimeout(polling);
+  start.disabled = stop.disabled = true;
+  try {
+    const options = action ? {method: 'POST', headers: {'X-RFID-Action': action}} : {};
+    const response = await fetch('/api/rfid', {...options, signal: AbortSignal.timeout(5000)});
+    if (!response.ok) throw new Error('RFID request failed');
+    const current = await response.json();
+    if (status.textContent !== messages[current.state]) status.textContent = messages[current.state];
+    const displayUid = current.uid || '—';
+    if (uid.textContent !== displayUid) uid.textContent = displayUid;
+    start.disabled = current.state === 'starting' || current.state === 'scanning';
+    stop.disabled = current.state === 'off';
+    if (action) commandError = false;
+    error.hidden = !commandError;
+  } catch {
+    if (action) {
+      commandError = true;
+      error.textContent = 'Could not change the reader state.';
+      error.hidden = false;
+    } else {
+      status.textContent = 'Could not read the reader state.';
+    }
+  } finally {
+    polling = setTimeout(update, 1000);
+  }
+}
+
+start.addEventListener('click', () => update('enable'));
+stop.addEventListener('click', () => update('disable'));
+update();
+</script>
+</body>
+</html>
