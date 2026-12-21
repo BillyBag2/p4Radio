@@ -59,4 +59,8 @@ dependencies:
     version: "9.3.0"
     rules:
       - if: "$P4RADIO_HEADLESS == OFF"
-  espressif/esp_audio_codec: "2.4.0"
+  espressif/esp_audio_codec:
+    version: "2.4.0"
+    matches:
+      - if: "$MY_BOARD == esp32_s31_cb_v1_1"
+        version: "2.6.1"

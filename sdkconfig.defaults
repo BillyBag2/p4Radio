@@ -3,6 +3,8 @@ CONFIG_COMPILER_OPTIMIZATION_PERF=y
 CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
 CONFIG_AUDIO_DECODER_MP3_SUPPORT=y
 CONFIG_AUDIO_DECODER_AAC_SUPPORT=y
+# The application advertises mDNS services directly and does not use its console CLI.
+CONFIG_MDNS_ENABLE_CONSOLE_CLI=n
 
 # Reserve room for the application and the ESP-IDF audio components.
 CONFIG_PARTITION_TABLE_CUSTOM=y
