@@ -69,7 +69,9 @@ void save_preferences()
         return;
     }
     nvs_set_i32(nvs, "station", g_station.load());
-    nvs_set_i32(nvs, "volume10", g_volume.load());
+    const auto volume = volume_settings();
+    nvs_set_u8(nvs, "volume_pct", volume_percent(volume.level));
+    nvs_set_u8(nvs, "max_volume_pct", volume.max_percent);
     nvs_commit(nvs);
     nvs_close(nvs);
 }
@@ -84,13 +86,14 @@ void load_preferences()
     if (nvs_get_i32(nvs, "station", &value) == ESP_OK && value >= 0 && value < kMaxStations) {
         g_station.store(value);
     }
-    if (nvs_get_i32(nvs, "volume10", &value) != ESP_OK) {
-        if (nvs_get_i32(nvs, "volume", &value) == ESP_OK) value = (value + 5) / 10;
-        else value = 5;
-    }
-    {
-        g_volume.store(std::clamp<int>(value, kMinVolume, kMaxVolume));
-    }
+    uint8_t volume_pct = 0, max_volume_pct = 100;
+    if (nvs_get_u8(nvs, "volume_pct", &volume_pct) == ESP_OK)
+        value = (std::min<int>(volume_pct, 100) * kMaxVolume + 50) / 100;
+    else if (nvs_get_i32(nvs, "volume20", &value) != ESP_OK &&
+             nvs_get_i32(nvs, "volume10", &value) != ESP_OK)
+        value = kDefaultVolume;
+    nvs_get_u8(nvs, "max_volume_pct", &max_volume_pct);
+    restore_volume_settings(value, max_volume_pct);
     int32_t max_bitrate = 0;
     if (nvs_get_i32(nvs, "max_bitrate", &max_bitrate) == ESP_OK && valid_max_bitrate(max_bitrate))
         g_max_bitrate_kbps.store(max_bitrate);

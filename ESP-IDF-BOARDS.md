@@ -47,6 +47,16 @@ CMake option defaults to `ON` and leaves the display components out of the
 build. With the option `OFF`, it uses `dependencies.jc_esp32p4_m3_dev.display.lock`
 and the external Waveshare 10.1-DSI-TOUCH-A from the GUITION display demo.
 Display builds load `sdkconfig.display.defaults` before the board defaults.
+The GUITION RC522 test page and SPI2 driver are included in both build modes.
+The pin assignments live in `main/boards/jc_esp32p4_m3_dev/rfid.cpp`.
+Only this board registers `/rfid` and `/api/rfid`. A low-priority task owns
+the reader and its SPI bus, polling roughly twice a second while enabled.
+Its master setting is stored in `p4radio/rfid_enabled`. Classic 1K station
+cards use authenticated data blocks in sectors 1–3, with a versioned record
+and CRC. The worker verifies writes and erases by reading the blocks back.
+The GUITION **Encoder** page is available in both build modes. The pin
+assignments and sampler are in `main/boards/jc_esp32p4_m3_dev/encoder.cpp`.
+The master enable and volume speed share the `p4radio/encoder` NVS byte.
 The `jc8012`, `esp32s3` and `linux` rows describe planned ports.
 
 A generated `build/active-board` marker makes other cached builds reconfigure

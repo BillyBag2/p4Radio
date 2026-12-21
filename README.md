@@ -55,7 +55,7 @@ these do not verify LVGL rendering, SD writes or hardware behaviour.
 - [ ] TAB keyboard support.
 - [ ] IR remote support.
 - [ ] Multi pole switch / resistor ladder for volume and station selection.
-- [ ] Battery meter and low-battery warning.
+- [ ] Low-battery warning.
 - [x] Set hostname.
 - [x] Beep when waking from dormant.
 - [x] Different colour to QR codes.
@@ -94,7 +94,7 @@ these do not verify LVGL rendering, SD writes or hardware behaviour.
 | Camera | No camera fitted; the ETH-2RO main PCB omits the camera connector found on the LCD-4B variant | Onboard 2 MP MIPI-CSI camera; sensor varies by revision | None onboard | MIPI-CSI interface with ISP; fitted camera not specified | Not specified |
 | Motion sensor | No onboard IMU listed | BMI270 accelerometer/gyroscope | No IMU listed | Not specified | Not specified |
 | RTC | Rechargeable RTC battery header; RTC hardware details are not specified in the board overview | RX8130CE RTC with supercapacitor backup | PCF85063; rechargeable RTC battery header | Not specified | Not specified |
-| Battery | RTC backup connection; main supply is external DC or USB-C | Removable NP-F550; included with TAB5 Kit, optional for standard TAB5 | 3.7 V lithium-battery connector with charging; battery supply varies by package | Not specified | Battery connector fitted on the observed unit; chemistry, polarity and charging limits unconfirmed |
+| Battery | RTC backup connection; main supply is external DC or USB-C | Removable NP-F550; included with TAB5 Kit, optional for standard TAB5 | 3.7 V lithium-battery connector with charging; battery supply varies by package | Li-ion connector with autonomous hardware charger | Battery connector fitted on the observed unit; chemistry, polarity and charging limits unconfirmed |
 | Expansion | 2.0 mm expansion headers and ETH-2RO bottom-board connection | HY2.0-4P, M5-Bus, GPIO_EXT and STAMP pads | UART, shared I2C and reserved 28-pin header | I2C, UART, TWAI, LED PWM, MCPWM, RMT and ADC interfaces | Not specified |
 | Power | DC 6-30 V input on the ETH-2RO bottom board; USB-C power/programming on the main board | USB-C, battery or 6-24 V RS485 power input | USB-C 5 V or 3.7 V battery | 5 V DC | 5 V; approximately 260 mA current draw |
 
@@ -165,6 +165,100 @@ an operating range of -20 to +70 degrees C and a storage range of -30 to
 chemistry, connector polarity or safe charging voltage/current; confirm those
 against the particular board revision before connecting a cell. Battery metering
 and charger control are not implemented.
+
+### Volume limit
+
+The **Radio** tab shows the current volume and maximum as percentages.
+**Volume −/+** moves one of the 20 volume levels. **Max −/+** sets the cap
+in five-percentage-point increments, up to the default of 100%. Lowering the
+cap also lowers the current volume if needed. The cap applies to the
+touchscreen, web controls and encoder. Both settings are saved as percentages.
+
+While the radio is playing, **Test maximum for 3 seconds** briefly plays at
+the cap, then returns to the selected volume. The test leaves the saved
+setting intact.
+
+### Rotary encoder
+
+The GUITION JC-ESP32P4-M3-DEV supports a 3.3 V mechanical quadrature encoder
+with an active-low pushbutton. Wire it to the JP1 expansion header.
+
+| Encoder pin | JP1 pin | Board signal |
+| --- | ---: | --- |
+| GND | 5 | Ground |
+| + | 3 | 3.3 V |
+| SW | 7 | GPIO1 |
+| DATA / DT | 9 | GPIO2 |
+| CLOCK / CLK | 17 | GPIO20 |
+
+Open **Encoder** at `http://<hostname>.local/encoder` and turn on **Enable
+encoder**. The master switch defaults to off. It and the **Volume speed**
+setting are saved across power cycles. The page shows the current volume
+and radio power state.
+
+Turn the encoder while the radio is on to adjust volume. **Volume speed**
+sets how many full encoder cycles produce one volume step. Choose 1, 2,
+or 4 cycles per step. The default is 2. An older multiplier setting falls
+back to this default while retaining the master enable. The radio uses 20
+volume levels, and the display and web buttons move one level at a time.
+A debounced button press toggles the radio between ON and its normal
+OFF idle state. Holding the button does not repeat the toggle. GPIO2 is
+also used by external pin JTAG, so use USB Serial/JTAG or UART debugging
+with this wiring.
+
+### RC522 RFID reader
+
+The GUITION JC-ESP32P4-M3-DEV supports an optional 3.3 V RC522 SPI breakout
+in both headless and display builds. Wire it to the board's JP1 expansion header.
+
+| RC522 pin | JP1 pin | Board signal |
+| --- | ---: | --- |
+| SDA / SS | 19 | GPIO32, active-low chip select |
+| SCK | 10 | GPIO47 |
+| MOSI | 12 | GPIO46 |
+| MISO | 14 | GPIO45 |
+| RST | 21 | GPIO33, active-low reset |
+| GND | 16 | Ground |
+| 3.3V | 18 | 3.3 V supply |
+| IRQ | — | Leave disconnected |
+
+Open **RFID** at `http://<hostname>.local/rfid` and turn on **Enable RFID**.
+The master switch defaults to off and remembers its setting across power loss.
+The reader keeps scanning while enabled, even with the page closed.
+Hold one 13.56 MHz ISO/IEC 14443-A tag near the reader until its UID appears.
+The page shows the last UID, tag type, and the ATQA and SAK response codes.
+It checks the version response for NTAG213, NTAG215, and NTAG216 and shows
+the compatible family when the activation codes are shared.
+
+To store a station, select it on the radio and hold a blank MIFARE Classic 1K
+compatible card against the reader. Wait for **Blank card ready to write**,
+then select **Write current station** and keep the card in place until the
+page confirms the write. The card needs factory Key A and zero-filled data
+blocks in sectors 1–3. **Erase station from card** asks for confirmation,
+clears the p4Radio data blocks, and verifies they are blank. Manufacturer
+data, sector trailers, and the other sectors are left intact.
+
+Present a programmed card to tune to an exact, unique enabled station name.
+A valid card also resumes the radio from OFF. Blank cards and names that are
+missing, muted, or ambiguous leave playback alone. Lift the card before
+presenting it again. A renamed station requires erasing and rewriting its card.
+
+### Battery management
+
+Open **Battery** in the web interface to see the readings and controls available
+on the connected board. The estimated percentage is based on voltage and varies
+with load.
+
+- **TAB5** reports pack voltage and signed current. The charger defaults to
+  enabled at the low rate when a pack is detected. Pack presence is checked at
+  startup and while the Battery page is open. Charging and rate changes last
+  until reboot. High selects the board's quick-charge setting.
+- **JC-ESP32P4-M3-DEV** reports BAT+ voltage and an estimated percentage. The
+  charger manages itself in hardware. Its BAT+ reading can be nonzero with USB
+  connected and the battery removed, so it cannot confirm that a pack is fitted.
+- **Waveshare 1.85C V2** reports battery voltage and an estimated percentage.
+  Charging is managed by the board hardware.
+- **Waveshare 86** and **ESP32-4848S040** report no firmware battery capabilities.
 
 ### ESP32-4848S040 build and verification
 

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RFID - p4Radio</title>
+<link rel="stylesheet" href="/navigation.css">
+<style>
+body{background:#101827;color:#f3f6fb;font:17px system-ui;margin:0;padding:24px}
+main{background:#1b2638;border-radius:18px;margin:auto;max-width:480px;padding:24px}
+h1{margin-top:0}
+button{background:#60d6ad;border:0;border-radius:9px;color:#101827;font:inherit;font-weight:bold;padding:10px 14px}
+table{border-collapse:collapse;width:100%;text-align:left}
+th,td{border-bottom:1px solid #45546b;padding:6px}
+output{font-family:monospace;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<h1>RFID</h1>
+<nav class="page-tabs" aria-label="Settings pages"><a href="/">Radio</a><a href="/control">Control</a><a href="/battery">Battery</a><a href="/rfid" aria-current="page">RFID</a>@ENCODER_TAB@<a href="/stations">Stations</a><a href="/wifi">Wi-Fi</a>@ADVANCED_TAB@</nav>
+<p id="status" role="status">Checking reader status…</p>
+<p><label><input id="enabled" type="checkbox" disabled> Enable RFID</label></p>
+<button id="retry" hidden>Retry reader</button>
+<p id="error" role="alert" hidden></p>
+<p>Last tag UID <output id="uid" aria-live="polite">—</output></p>
+<p>Tag type <output id="type" aria-live="polite">—</output></p>
+<p>ATQA <output id="atqa">—</output> · SAK <output id="sak">—</output></p>
+<p>Card station <output id="station">—</output></p>
+<p id="card-status"></p>
+<p>Current station <output id="currentStation">—</output></p>
+<button id="write" disabled>Write current station</button>
+<button id="erase" disabled>Erase station from card</button>
+<p id="operation" role="status"></p>
+<h2>RC522 wiring</h2>
+<p>GUITION JC-ESP32P4-M3-DEV, JP1 expansion header. SPI mode 0 at 1 MHz. Use 3.3 V and present one ISO/IEC 14443-A tag at a time.</p>
+<table>
+<thead><tr><th scope="col">RC522</th><th scope="col">JP1 pin</th><th scope="col">Signal</th></tr></thead>
+<tbody>
+<tr><td>SDA / SS</td><td>19</td><td>GPIO32 (chip select)</td></tr>
+<tr><td>SCK</td><td>10</td><td>GPIO47</td></tr>
+<tr><td>MOSI</td><td>12</td><td>GPIO46</td></tr>
+<tr><td>MISO</td><td>14</td><td>GPIO45</td></tr>
+<tr><td>RST</td><td>21</td><td>GPIO33</td></tr>
+<tr><td>GND</td><td>16</td><td>Ground</td></tr>
+<tr><td>3.3V</td><td>18</td><td>3.3 V</td></tr>
+<tr><td>IRQ</td><td>—</td><td>Leave disconnected</td></tr>
+</tbody>
+</table>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const enabled = byId('enabled');
+const retry = byId('retry');
+const write = byId('write');
+const erase = byId('erase');
+const status = byId('status');
+const tagFields = ['uid', 'type', 'atqa', 'sak', 'station', 'currentStation'].map(key => [key, byId(key)]);
+const error = byId('error');
+const messages = {
+  off: 'Reader disabled.',
+  starting: 'Starting reader…',
+  scanning: 'Scanning for tags.',
+  error: 'Reader unavailable. Check wiring and retry.'
+};
+const cardMessages = {
+  blank: 'Blank card ready to write.',
+  station: 'p4Radio station card.',
+  incomplete: 'Incomplete p4Radio record. Erase it before writing again.',
+  other: 'Card already contains other data.',
+  unreadable: 'Could not read the card. Use a blank Classic 1K card with the factory key.',
+  unsupported: 'Station storage requires a MIFARE Classic 1K compatible card.'
+};
+const operationMessages = {
+  pending: 'Keep the card against the reader…',
+  written: 'Station written and verified.',
+  erased: 'Station erased and verified.',
+  rejected: 'Card changed or is no longer eligible. Present the same card and retry.',
+  failed: 'Could not verify the operation. Present the card again to check its contents.'
+};
+let polling;
+let commandError = false;
+let targetUid = '';
+
+async function update(action, uid) {
+  clearTimeout(polling);
+  enabled.disabled = retry.disabled = write.disabled = erase.disabled = true;
+  try {
+    const options = action ? {method: 'POST', headers: {'X-RFID-Action': action}} : {};
+    if (uid) options.headers['X-RFID-UID'] = uid;
+    const response = await fetch('/api/rfid', {...options, signal: AbortSignal.timeout(5000)});
+    if (!response.ok) throw new Error(await response.text());
+    const current = await response.json();
+    if (status.textContent !== messages[current.state]) status.textContent = messages[current.state];
+    for (const [key, output] of tagFields) {
+      const value = current[key] || '—';
+      if (output.textContent !== value) output.textContent = value;
+    }
+    const pending = current.operation === 'pending';
+    const ready = current.state === 'scanning' && current.present && !pending;
+    enabled.checked = current.state !== 'off';
+    enabled.disabled = pending;
+    retry.hidden = current.state !== 'error';
+    retry.disabled = false;
+    write.disabled = !ready || current.card !== 'blank' || !current.currentStation;
+    erase.disabled = !ready || !['station', 'incomplete'].includes(current.card);
+    targetUid = ready ? current.uid : '';
+    byId('card-status').textContent = current.present ? cardMessages[current.card] || '' : '';
+    const operationText = operationMessages[current.operation] || '';
+    if (byId('operation').textContent !== operationText) byId('operation').textContent = operationText;
+    if (action) commandError = false;
+    error.hidden = !commandError;
+  } catch (failure) {
+    if (action) {
+      commandError = true;
+      error.textContent = failure.message || 'RFID request failed.';
+      error.hidden = false;
+    } else {
+      status.textContent = 'Could not read the reader state.';
+    }
+  } finally {
+    polling = setTimeout(update, 1000);
+  }
+}
+
+enabled.addEventListener('change', () => update(enabled.checked ? 'enable' : 'disable'));
+retry.addEventListener('click', () => update('enable'));
+write.addEventListener('click', () => update('write', targetUid));
+erase.addEventListener('click', () => {
+  if (confirm('Are you sure you want to erase the p4Radio station data from this card?')) update('erase', targetUid);
+});
+update();
+</script>
+</body>
+</html>

@@ -232,6 +232,27 @@ int select_adjacent_station(int direction)
     return selected;
 }
 
+bool select_enabled_station_by_name(std::string_view name)
+{
+    int match = -1;
+    portENTER_CRITICAL(&catalog_mux);
+    for (int slot = 0; slot < kMaxStations; ++slot) {
+        const auto &record = catalog.records[slot];
+        if (!record.id || !record.enabled || name != record.name) continue;
+        if (match >= 0) {
+            match = -1;
+            break;
+        }
+        match = slot;
+    }
+    if (match >= 0) {
+        g_station.store(match);
+        g_station_token.store(catalog.records[match].id);
+    }
+    portEXIT_CRITICAL(&catalog_mux);
+    return match >= 0;
+}
+
 int station_dial_position()
 {
     portENTER_CRITICAL(&catalog_mux);

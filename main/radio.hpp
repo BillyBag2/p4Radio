@@ -18,10 +18,13 @@ inline constexpr char kTag[] = "p4radio";
 inline constexpr char kApSsid[] = "p4Radio-Setup";
 inline constexpr int kStationCount = 5;
 inline constexpr int kMaxStations = 24;
-inline constexpr int kMaxVolume = 10;
+inline constexpr int kMinVolume = 1;
+inline constexpr int kMaxVolume = 20;
+inline constexpr int kDefaultVolume = 10;
+inline constexpr int volume_percent(int level) { return level * 100 / kMaxVolume; }
+inline constexpr int volume_level_at_or_below(int percent) { return percent * kMaxVolume / 100; }
 inline constexpr size_t kAudioBufferSeconds = 20;
 inline constexpr size_t kAudioBufferTargetSeconds = 10;
-inline constexpr int kMinVolume = 1;
 inline constexpr int kHttpPort = 80;
 inline constexpr size_t kHlsSegmentMaxSize = 512 * 1024;
 inline constexpr size_t kMaxHlsSegments = 24;
@@ -58,7 +61,13 @@ inline constexpr std::array<int, 11> kStandardBitrates{{0, 24, 32, 48, 64, 96, 1
 bool valid_max_bitrate(int kbps);
 int stream_url_bitrate(const std::string &url);
 extern std::atomic<int> g_max_bitrate_kbps;
-extern std::atomic<int> g_volume;
+struct VolumeSettings {
+    int level;
+    int max_percent;
+};
+VolumeSettings volume_settings();
+void restore_volume_settings(int level, int max_percent);
+int effective_volume_percent();
 #if !P4RADIO_HEADLESS
 extern std::atomic<bool> g_show_volume_bar;
 extern std::atomic<bool> g_show_buffer_bar;

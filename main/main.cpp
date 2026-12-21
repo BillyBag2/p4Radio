@@ -1,4 +1,9 @@
 #include "radio.hpp"
+#include "battery.hpp"
+#ifdef BOARD_JC_ESP32P4_M3_DEV
+#include "encoder.hpp"
+#include "rfid.hpp"
+#endif
 #include "button_audio.hpp"
 #include "esp_log.h"
 #include "freertos/task.h"
@@ -30,10 +35,17 @@ extern "C" void app_main(void)
     load_preferences();
     load_station_catalog();
     board_init();
+    const esp_err_t battery_result = board_battery_init();
+    if (battery_result != ESP_OK)
+        ESP_LOGW("BATTERY", "Battery initialisation: %s", esp_err_to_name(battery_result));
     initialize_audio();
     initialize_button_audio();
 #if !P4RADIO_HEADLESS
     build_ui();
+#endif
+#ifdef BOARD_JC_ESP32P4_M3_DEV
+    restore_rfid_preference();
+    restore_encoder_settings();
 #endif
     const bool network_ready = ensure_network_stack();
     if (!network_ready) {
