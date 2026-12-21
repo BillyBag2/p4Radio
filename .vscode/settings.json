@@ -24,16 +24,16 @@
     "board/esp32s3-builtin.cfg"
   ],
   "idf.port": "COM11",
-  "idf.currentSetup": "C:\\esp\\v6.1\\esp-idf",
+  "idf.currentSetup": "/home/william/.espressif/v6.1/esp-idf",
   "idf.customExtraVars": {
     "IDF_TARGET": "esp32p4",
     "MY_BOARD": "esp32_4848s040"
   },
-  "clangd.path": "C:\\Espressif\\tools\\esp-clangd\\esp-21.1.3_20260408\\esp-clangd\\bin\\clangd.exe",
+  "clangd.path": "/home/william/.espressif/tools/esp-clangd/esp-21.1.3_20260408/esp-clangd/bin/clangd",
   "clangd.arguments": [
     "--background-index",
     "--query-driver=**",
-    "--compile-commands-dir=c:\\repos\\p4Radio\\build\\esp32_s31_cb_v1_1"
+    "--compile-commands-dir=/home/william/github/p4Radio/build/waveshare86"
   ],
   "idf.flashType": "UART",
   "cSpell.words": [

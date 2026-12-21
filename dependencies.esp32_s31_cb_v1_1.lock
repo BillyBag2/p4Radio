@@ -49,6 +49,6 @@ direct_dependencies:
 - espressif/esp_codec_dev
 - espressif/mdns
 - idf
-manifest_hash: a971779a95ae8d95babb7ef7e4e6fb3c692854d283c07407ce1738a68d621b34
+manifest_hash: 7681c79f21f6fffdb269a973cf7618dc9712ef1ff89fc015c15ca86c54817eae
 target: esp32s31
 version: 3.0.0

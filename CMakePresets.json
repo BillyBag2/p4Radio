@@ -16,7 +16,8 @@
       },
       "cacheVariables": {
         "SDKCONFIG": "build/waveshare86/sdkconfig",
-        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;sdkconfig.waveshare86"
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;sdkconfig.waveshare86",
+        "IDF_TARGET": "esp32p4"
       }
     },
     {
@@ -29,7 +30,8 @@
       },
       "cacheVariables": {
         "SDKCONFIG": "build/tab5/sdkconfig",
-        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;sdkconfig.tab5"
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;sdkconfig.tab5",
+        "IDF_TARGET": "esp32p4"
       }
     },
     {
@@ -38,7 +40,8 @@
       "generator": "Ninja",
       "binaryDir": "build/jc_esp32p4_m3_dev",
       "environment": {
-        "MY_BOARD": "jc_esp32p4_m3_dev"
+        "MY_BOARD": "jc_esp32p4_m3_dev",
+        "P4RADIO_HEADLESS": "ON"
       },
       "cacheVariables": {
         "SDKCONFIG": "build/jc_esp32p4_m3_dev/sdkconfig",
@@ -71,7 +74,8 @@
       },
       "cacheVariables": {
         "SDKCONFIG": "build/waveshare185c/sdkconfig",
-        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;sdkconfig.waveshare185c"
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;sdkconfig.waveshare185c",
+        "IDF_TARGET": "esp32s3"
       }
     },
     {

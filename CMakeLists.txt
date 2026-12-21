@@ -11,7 +11,6 @@ else()
     set(ENV{P4RADIO_HEADLESS} OFF)
 endif()
 # Resolve board paths before IDF reads sdkconfig and selects the chip target.
-# Board selection never changes IDF_TARGET.
 get_filename_component(board_build_dir "${CMAKE_SOURCE_DIR}/build/${MY_BOARD}" ABSOLUTE)
 if(NOT CMAKE_BINARY_DIR STREQUAL board_build_dir)
     message(FATAL_ERROR "Board '${MY_BOARD}' requires build directory '${board_build_dir}'. Select its project configuration.")
