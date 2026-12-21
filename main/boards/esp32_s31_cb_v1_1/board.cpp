@@ -79,12 +79,9 @@ esp_codec_dev_handle_t board_speaker_init()
             device.data_if = data;
             speaker = esp_codec_dev_new(&device);
             if (speaker) {
-                // Diagnostic: bypass ES8389 suspend while retaining I2S close/reopen.
-                const int result = esp_codec_set_disable_when_closed(speaker, false);
-                if (result == ESP_CODEC_DEV_OK)
-                    ESP_LOGI(kTag, "ES8389 test: suspend on close disabled");
-                else
-                    ESP_LOGE(kTag, "ES8389 test: failed to disable suspend (%d)", result);
+                // ES8389 suspend prevents reliable radio output after close/reopen.
+                // Keep the codec powered while the data interface is reconfigured.
+                ESP_ERROR_CHECK(esp_codec_set_disable_when_closed(speaker, false));
                 return speaker;
             }
         }

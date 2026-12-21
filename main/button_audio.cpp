@@ -5,9 +5,6 @@
 #include "sound_data_tuning.hpp"
 #include "sound_data_connect.hpp"
 #include "sound_data_disconnect.hpp"
-#if defined(BOARD_ESP32_S31_CB_V1_1)
-#include "sound_data_data_stereo.hpp"
-#endif
 #include <algorithm>
 #include <atomic>
 #include <cstring>
@@ -47,9 +44,6 @@ bool tuning_in_progress()
 }
 TickType_t last_radio_mix = 0;
 constexpr size_t data_count = sizeof(kDataSound) / sizeof(kDataSound[0]);
-#if defined(BOARD_ESP32_S31_CB_V1_1)
-constexpr size_t stereo_data_count = sizeof(kDataSoundStereo) / (2 * sizeof(kDataSoundStereo[0]));
-#endif
 constexpr size_t count = sizeof(kButtonSound) / sizeof(kButtonSound[0]);
 
 // Called with the speaker lock held. Linear interpolation matches the radio clock.
@@ -76,22 +70,6 @@ void render(uint8_t *pcm, size_t bytes)
         if (loop != 0) {
             const size_t index = data_position >> 16;
             const int fraction = data_position & 65535;
-#if defined(BOARD_ESP32_S31_CB_V1_1)
-            if (loop == 1 && channels == 2 && sample_rate == 48000) {
-                for (size_t ch = 0; ch < 2; ++ch) {
-                    const int16_t *stereo = kDataSoundStereo + ch;
-                    const int value = stereo[index * 2] + static_cast<int64_t>(
-                        stereo[((index + 1) % stereo_data_count) * 2] - stereo[index * 2]) * fraction / 65536;
-                    const size_t offset = (frame * 2 + ch) * sizeof(int16_t);
-                    int16_t original;
-                    std::memcpy(&original, pcm + offset, sizeof(original));
-                    const int16_t mixed = std::clamp<int>(original + value / 2, -32768, 32767);
-                    std::memcpy(pcm + offset, &mixed, sizeof(mixed));
-                }
-                data_position = (data_position + 65536ULL) % (stereo_data_count * 65536ULL);
-                continue;
-            }
-#endif
             const int value = loop_samples[index] +
                 static_cast<int64_t>(loop_samples[(index + 1) % loop_count] - loop_samples[index]) * fraction / 65536;
             for (size_t ch = 0; ch < channels; ++ch) {
@@ -191,14 +169,8 @@ void click_task(void *)
                 finish_click();
             } else if (g_speaker && !radio_open && (pending.load() || connecting)) {
                 esp_codec_dev_sample_info_t info{};
-#if defined(BOARD_ESP32_S31_CB_V1_1)
-                // Exercise the S31's actual radio format during Wi-Fi feedback.
-                info.sample_rate = 48000;
-                info.channel = 2;
-#else
                 info.sample_rate = 24000;
                 info.channel = 1;
-#endif
                 info.bits_per_sample = 16;
                 const bool already_open = click_speaker_open;
                 if (already_open || esp_codec_dev_open(g_speaker, &info) == ESP_CODEC_DEV_OK) {

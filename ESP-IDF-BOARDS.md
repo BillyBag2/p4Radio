@@ -40,7 +40,9 @@ In p4Radio, `waveshare86`, `tab5`, `jc_esp32p4_m3_dev`, `esp32_s31_cb_v1_1`,
 `waveshare185c` and `esp32_4848s040` are implemented. The S31 configuration is
 headless-only and uses native Wi-Fi. Its 16 MB flash / 16 MB PSRAM profile is
 configured. It uses the Waiken-Smart board's ES8389 audio wiring and two
-speaker amplifiers. It has no encoder or RFID support.
+NS4150B speaker amplifiers. The ES8389 remains powered across audio close and
+reopen because its suspend sequence prevents reliable streamed playback. It has
+no encoder or RFID support.
 The two S3 ports require `esp32s3` and target the Waveshare 1.85C V2 and the
 GUITION 4848S040 with NS4168 speaker wiring. Their locks are
 `dependencies.waveshare185c.lock` and `dependencies.esp32_4848s040.lock`.

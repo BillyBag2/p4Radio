@@ -122,7 +122,9 @@ The ESP32-S31_CB_V1.1 configuration targets `esp32s31`, uses native Wi-Fi and
 configures 16 MB flash with 16 MB octal PSRAM. The build is headless. Its
 ES8389 audio uses I2C SDA/SCL GPIO0/1 and I2S MCLK/BCLK/WS/DOUT GPIO2/3/4/5;
 GPIO7 enables both NS4150B speaker amplifiers. RFID and encoder support are
-not included.
+not included. The ES8389 stays powered across audio close and reopen because
+its suspend sequence stops reliable streamed playback. This increases idle
+codec power use.
 
 The preset defaults to `P4RADIO_HEADLESS=ON`. It builds the ES8311 speaker
 output, C6 Wi-Fi, and the Radio, Stations and Wi-Fi web pages. With the bare
