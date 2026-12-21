@@ -176,9 +176,9 @@ void click_task(void *)
                 if (already_open || esp_codec_dev_open(g_speaker, &info) == ESP_CODEC_DEV_OK) {
                     click_speaker_open = true;
                     if (!already_open) esp_codec_dev_set_out_vol(g_speaker, effective_volume_percent());
-                    sample_rate = 24000; channels = 1; sample_bits = 16;
+                    sample_rate = info.sample_rate; channels = info.channel; sample_bits = 16;
                     if (connecting) {
-                        const size_t bytes = 480 * sizeof(int16_t); // 20 ms at 24 kHz mono.
+                        const size_t bytes = sample_rate / 50 * channels * sizeof(int16_t);
                         std::memset(loop_pcm, 0, bytes);
                         render(reinterpret_cast<uint8_t *>(loop_pcm), bytes);
                         if (esp_codec_dev_write(g_speaker, loop_pcm, bytes) != ESP_CODEC_DEV_OK)

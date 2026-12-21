@@ -6,6 +6,7 @@
 #include "stream_input.hpp"
 #include "station_rules.hpp"
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -102,6 +103,13 @@ void audio_output_task(void *argument)
     // existing output-task stack; PCM/resampling storage is unchanged.
     uint32_t input_frames_logged = 0;
     uint32_t output_frames_logged = 0;
+    struct ChannelPcmStats {
+        int32_t minimum = 32767;
+        int32_t maximum = -32768;
+        uint64_t sum_squares = 0;
+        uint32_t samples = 0;
+        uint32_t zeros = 0;
+    } channel_stats[2];
     while (!audio_cancelled(buffer)) {
         const size_t available = xStreamBufferBytesAvailable(buffer.stream);
         g_buffer_percent.store(static_cast<int>(available * 100 / (buffer.bytes_per_second * kAudioBufferSeconds)));
@@ -110,17 +118,34 @@ void audio_output_task(void *argument)
             const int64_t elapsed_us = now_us - last_log_us;
             const int applied_ppm = output_frames_logged ? static_cast<int>(
                 (static_cast<int64_t>(input_frames_logged) - output_frames_logged) * 1000000 / output_frames_logged) : 0;
+            const auto channel_summary = [&](size_t channel) {
+                const auto &stats = channel_stats[channel];
+                const double rms = stats.samples ? std::sqrt(
+                    static_cast<double>(stats.sum_squares) / stats.samples) : 0.0;
+                char summary[96];
+                std::snprintf(summary, sizeof(summary), "ch%u[min:%ld max:%ld rms:%.0f zero:%lu/%lu]",
+                    static_cast<unsigned>(channel), static_cast<long>(stats.samples ? stats.minimum : 0),
+                    static_cast<long>(stats.samples ? stats.maximum : 0), rms,
+                    static_cast<unsigned long>(stats.zeros), static_cast<unsigned long>(stats.samples));
+                return std::string(summary);
+            };
+            const std::string pcm_summary = channel_summary(0) +
+                (pcm_channels > 1 ? " " + channel_summary(1) : "");
             ESP_LOGI(kTag, "Audio buffer: %u ms / %u ms, underruns: %lu, rate correction: %+d ppm; "
-                     "PCM frames in/out: %lu/%lu, applied avg: %+d ppm; output %.1f frames/s, stack free min %u B",
+                     "PCM frames in/out: %lu/%lu, applied avg: %+d ppm; output %.1f frames/s; "
+                     "pre-mix PCM %s; stack free min %u B",
                 static_cast<unsigned>(available * 1000 / buffer.bytes_per_second),
                 static_cast<unsigned>(kAudioBufferSeconds * 1000),
                 static_cast<unsigned long>(buffer.underruns.load()), controller.ppm(),
                 static_cast<unsigned long>(input_frames_logged),
                 static_cast<unsigned long>(output_frames_logged), applied_ppm,
                 elapsed_us > 0 ? output_frames_logged * 1000000.0 / elapsed_us : 0.0,
+                pcm_summary.c_str(),
                 static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)));
             input_frames_logged = 0;
             output_frames_logged = 0;
+            channel_stats[0] = {};
+            channel_stats[1] = {};
             last_log = xTaskGetTickCount();
             last_log_us = now_us;
         }
@@ -154,6 +179,18 @@ void audio_output_task(void *argument)
             count / buffer.frame_bytes, pcm_channels, controller.ppm(), matched);
         const size_t output_bytes = output_frames * buffer.frame_bytes;
         if (!output_bytes) continue;
+        const size_t measured_channels = std::min<size_t>(pcm_channels, 2);
+        for (size_t frame = 0; frame < output_frames; ++frame) {
+            for (size_t channel = 0; channel < measured_channels; ++channel) {
+                const int32_t value = matched[frame * pcm_channels + channel];
+                auto &stats = channel_stats[channel];
+                stats.minimum = std::min(stats.minimum, value);
+                stats.maximum = std::max(stats.maximum, value);
+                stats.sum_squares += static_cast<uint64_t>(static_cast<int64_t>(value) * value);
+                ++stats.samples;
+                if (value == 0) ++stats.zeros;
+            }
+        }
         lock_speaker();
         mix_button_sound(reinterpret_cast<uint8_t *>(matched), output_bytes);
         const int written = esp_codec_dev_write(g_speaker, matched, output_bytes);

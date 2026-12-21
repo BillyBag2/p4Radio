@@ -75,32 +75,33 @@ these do not verify LVGL rendering, SD writes or hardware behaviour.
 
 ## Hardware reference
 
-| Component | ESP32-P4-86-Panel-ETH-2RO | M5Stack TAB5 | Waveshare ESP32-S3-Touch-LCD-1.85C V2 | GUITION JC-ESP32P4-M3-DEV | ESP32-4848S040 |
-| --- | --- | --- | --- | --- | --- |
-| Project configuration | `waveshare86` | `tab5` | `waveshare185c` (`esp32s3`) | `jc_esp32p4_m3_dev` (`esp32p4`, headless by default) | `esp32_4848s040` (`esp32s3`, speaker variant; hardware verification pending) |
-| Main processor | ESP32-P4NRW32, dual-core 32-bit RISC-V high-performance CPU up to 360 MHz, plus a low-power RISC-V core up to 40 MHz | ESP32-P4NRW32; dual-core RISC-V HP CPU at 360 MHz, LP core up to 40 MHz | ESP32-S3R8; dual-core Xtensa LX7, up to 240 MHz | ESP32-P4; dual-core RISC-V, 360 MHz (up to 400 MHz advertised) | ESP32-S3R8; dual-core, 240 MHz |
-| Chip / board revision | ESP32-P4 revision 1.3. Target pre-v3 silicon branch. | Firmware targets pre-v3 silicon; individual board revision not verified | Board V2 / Rev2.0; S3 silicon revision not verified | Firmware targets pre-v3 silicon per vendor demo | Connected device reports ESP32-S3 revision v0.2; board revision not verified |
-| PSRAM | 32 MB up to 200 MHz | 32 MB; firmware configured for HEX mode at 200 MHz | 8 MB octal PSRAM, configured at 80 MHz | 32 MB in chip package | 8 MB |
-| Flash | 32 MB external SPI NOR flash | 16 MB SPI NOR flash | 16 MB SPI NOR flash | 16 MB NOR flash | 16 MB |
-| Display | 4-inch IPS, 720 x 720 pixels, 2-lane MIPI DSI; ST7703 driver; backlight enable GPIO33, PWM GPIO26, reset GPIO27 | 5-inch IPS, 1280 x 720 landscape; MIPI DSI; ILI9881C or ST7123/ST7121 depending on hardware revision; backlight GPIO22 | 1.85-inch round, 360 x 360; ST77916 over QSPI; backlight GPIO5 | External Waveshare 10.1-DSI-TOUCH-A profile; JD9365, 1280 x 800 landscape, I2C backlight | 4-inch IPS TFT, 480 x 480 pixels; ST7701 driver; 16-bit RGB (65K colours); IPS full viewing angle |
-| Touch | GT911 five-point capacitive touch controller over I2C; SDA GPIO7, SCL GPIO8, reset GPIO23; interrupt is routed to a test point | Capacitive; GT911 or integrated ST7123/ST7121; I2C SDA GPIO31, SCL GPIO32, interrupt GPIO23 | CST816 capacitive touch; I2C SDA GPIO11, SCL GPIO10; interrupt GPIO4; reset via TCA9554 | Polled GT911 on the external panel; SDA GPIO7, SCL GPIO8 | GT911 capacitive; I2C SDA GPIO19, SCL GPIO45; RESET/INT not connected; polled |
-| Wi-Fi and Bluetooth | ESP32-C6-MINI-1U-H8 coprocessor connected over SDIO; Wi-Fi 6 (2.4 GHz) and Bluetooth 5 LE. Wireless support is provided by the C6, not the P4. | ESP32-C6-MINI-1U over SDIO; 2.4 GHz Wi-Fi 6 and Bluetooth LE | Native ESP32-S3 2.4 GHz Wi-Fi (802.11 b/g/n) and Bluetooth 5 LE; no coprocessor | ESP32-C6 over SDIO slot 1; Wi-Fi 6 (2.4 GHz) and Bluetooth LE | Native ESP32-S3 2.4 GHz Wi-Fi and Bluetooth LE; no coprocessor |
-| Ethernet | IP101 10/100 Mbit/s Ethernet PHY; RJ45 is on the 86 Panel bottom board | No onboard Ethernet | None onboard | IP101 10/100 Mbit/s Ethernet PHY | Not specified |
-| Audio | ES8311 audio codec, ES7210 microphone ADC, onboard microphone and 8 ohm / 2 W speaker output | ES8388 codec, ES7210 dual-microphone front end; 8 ohm / 1 W speaker; 3.5 mm headphone jack | V2: ES8311 codec, ES7210 ADC, dual microphones, NS4150B amplifier; BOX speaker rated 4 ohm / 5 W | ES8311 codec, NS4150 speaker amplifier, PA enable GPIO11 | NS4168 I2S speaker amplifier; BCLK GPIO1, LRCLK GPIO2, data GPIO40; software volume; single speaker connector |
-| Storage expansion | TF/microSD slot | microSD slot | TF/microSD slot | microSD on SDMMC slot 0, powered by LDO 4 | microSD over SPI: SCK GPIO48, MOSI GPIO47, MISO GPIO41, CS GPIO42; shares LCD initialization pins |
-| USB | USB 2.0 High-Speed OTG and separate USB-to-UART interface | USB-A host and USB-C OTG | USB-C native USB 2.0 Full Speed | USB 2.0 High-Speed OTG | USB-to-UART (connected unit reports CH340); native USB pins used by touch/RGB |
-| RS485 | Interface on the ETH-2RO bottom board | SIT3088; switchable 120-ohm termination | None onboard | Not specified | Not specified |
-| Relays | Two isolated relay outputs on the ETH-2RO bottom board | None onboard | None onboard | Not specified | Other variants route GPIO1/2/40 to relays; this port requires the speaker wiring |
-| Camera | No camera fitted; the ETH-2RO main PCB omits the camera connector found on the LCD-4B variant | Onboard 2 MP MIPI-CSI camera; sensor varies by revision | None onboard | MIPI-CSI interface with ISP; fitted camera not specified | Not specified |
-| Motion sensor | No onboard IMU listed | BMI270 accelerometer/gyroscope | No IMU listed | Not specified | Not specified |
-| RTC | Rechargeable RTC battery header; RTC hardware details are not specified in the board overview | RX8130CE RTC with supercapacitor backup | PCF85063; rechargeable RTC battery header | Not specified | Not specified |
-| Battery | RTC backup connection; main supply is external DC or USB-C | Removable NP-F550; included with TAB5 Kit, optional for standard TAB5 | 3.7 V lithium-battery connector with charging; battery supply varies by package | Li-ion connector with autonomous hardware charger | Battery connector fitted on the observed unit; chemistry, polarity and charging limits unconfirmed |
-| Expansion | 2.0 mm expansion headers and ETH-2RO bottom-board connection | HY2.0-4P, M5-Bus, GPIO_EXT and STAMP pads | UART, shared I2C and reserved 28-pin header | I2C, UART, TWAI, LED PWM, MCPWM, RMT and ADC interfaces | Not specified |
-| Power | DC 6-30 V input on the ETH-2RO bottom board; USB-C power/programming on the main board | USB-C, battery or 6-24 V RS485 power input | USB-C 5 V or 3.7 V battery | 5 V DC | 5 V; approximately 260 mA current draw |
+| Component | ESP32-P4-86-Panel-ETH-2RO | M5Stack TAB5 | Waveshare ESP32-S3-Touch-LCD-1.85C V2 | GUITION JC-ESP32P4-M3-DEV | ESP32-4848S040 | Waiken-Smart ESP32-S31 CB V1.1 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Project configuration | `waveshare86` | `tab5` | `waveshare185c` (`esp32s3`) | `jc_esp32p4_m3_dev` (`esp32p4`, headless by default) | `esp32_4848s040` (`esp32s3`, speaker variant; hardware verification pending) | `esp32_s31_cb_v1_1` (`esp32s31`, headless) |
+| Main processor | ESP32-P4NRW32, dual-core 32-bit RISC-V high-performance CPU up to 360 MHz, plus a low-power RISC-V core up to 40 MHz | ESP32-P4NRW32; dual-core RISC-V HP CPU at 360 MHz, LP core up to 40 MHz | ESP32-S3R8; dual-core Xtensa LX7, up to 240 MHz | ESP32-P4; dual-core RISC-V, 360 MHz (up to 400 MHz advertised) | ESP32-S3R8; dual-core, 240 MHz | ESP32-S31-WROOM-3-N16R16V; configured at 320 MHz |
+| Chip / board revision | ESP32-P4 revision 1.3. Target pre-v3 silicon branch. | Firmware targets pre-v3 silicon; individual board revision not verified | Board V2 / Rev2.0; S3 silicon revision not verified | Firmware targets pre-v3 silicon per vendor demo | Connected device reports ESP32-S3 revision v0.2; board revision not verified | ESP32-S31 revision v0.0 on the documented board |
+| PSRAM | 32 MB up to 200 MHz | 32 MB; firmware configured for HEX mode at 200 MHz | 8 MB octal PSRAM, configured at 80 MHz | 32 MB in chip package | 8 MB | 16 MB octal PSRAM; configured at 250 MHz |
+| Flash | 32 MB external SPI NOR flash | 16 MB SPI NOR flash | 16 MB SPI NOR flash | 16 MB NOR flash | 16 MB | 16 MB; configured QIO at 80 MHz |
+| Display | 4-inch IPS, 720 x 720 pixels, 2-lane MIPI DSI; ST7703 driver; backlight enable GPIO33, PWM GPIO26, reset GPIO27 | 5-inch IPS, 1280 x 720 landscape; MIPI DSI; ILI9881C or ST7123/ST7121 depending on hardware revision; backlight GPIO22 | 1.85-inch round, 360 x 360; ST77916 over QSPI; backlight GPIO5 | External Waveshare 10.1-DSI-TOUCH-A profile; JD9365, 1280 x 800 landscape, I2C backlight | 4-inch IPS TFT, 480 x 480 pixels; ST7701 driver; 16-bit RGB (65K colours); IPS full viewing angle | RGB display is external; documented WKS43WV067-WCT is 4.3-inch, 800 x 480; firmware is headless |
+| Touch | GT911 five-point capacitive touch controller over I2C; SDA GPIO7, SCL GPIO8, reset GPIO23; interrupt is routed to a test point | Capacitive; GT911 or integrated ST7123/ST7121; I2C SDA GPIO31, SCL GPIO32, interrupt GPIO23 | CST816 capacitive touch; I2C SDA GPIO11, SCL GPIO10; interrupt GPIO4; reset via TCA9554 | Polled GT911 on the external panel; SDA GPIO7, SCL GPIO8 | GT911 capacitive; I2C SDA GPIO19, SCL GPIO45; RESET/INT not connected; polled | GT1151Q on optional display; shares I2C SDA/SCL GPIO0/1 |
+| Wi-Fi and Bluetooth | ESP32-C6-MINI-1U-H8 coprocessor connected over SDIO; Wi-Fi 6 (2.4 GHz) and Bluetooth 5 LE. Wireless support is provided by the C6, not the P4. | ESP32-C6-MINI-1U over SDIO; 2.4 GHz Wi-Fi 6 and Bluetooth LE | Native ESP32-S3 2.4 GHz Wi-Fi (802.11 b/g/n) and Bluetooth 5 LE; no coprocessor | ESP32-C6 over SDIO slot 1; Wi-Fi 6 (2.4 GHz) and Bluetooth LE | Native ESP32-S3 2.4 GHz Wi-Fi and Bluetooth LE; no coprocessor | Native ESP32-S31 Wi-Fi 6, Bluetooth 5.4 LE and IEEE 802.15.4 |
+| Ethernet | IP101 10/100 Mbit/s Ethernet PHY; RJ45 is on the 86 Panel bottom board | No onboard Ethernet | None onboard | IP101 10/100 Mbit/s Ethernet PHY | Not specified | Not used by this configuration |
+| Audio | ES8311 audio codec, ES7210 microphone ADC, onboard microphone and 8 ohm / 2 W speaker output | ES8388 codec, ES7210 dual-microphone front end; 8 ohm / 1 W speaker; 3.5 mm headphone jack | V2: ES8311 codec, ES7210 ADC, dual microphones, NS4150B amplifier; BOX speaker rated 4 ohm / 5 W | ES8311 codec, NS4150 speaker amplifier, PA enable GPIO11 | NS4168 I2S speaker amplifier; BCLK GPIO1, LRCLK GPIO2, data GPIO40; software volume; single speaker connector | ES8389, two NS4150B speaker amplifiers; I2C GPIO0/1, I2S GPIO2–5, amp enable GPIO7 |
+| Storage expansion | TF/microSD slot | microSD slot | TF/microSD slot | microSD on SDMMC slot 0, powered by LDO 4 | microSD over SPI: SCK GPIO48, MOSI GPIO47, MISO GPIO41, CS GPIO42; shares LCD initialization pins | TF card on SDMMC slot 0, GPIO20–25 |
+| USB | USB 2.0 High-Speed OTG and separate USB-to-UART interface | USB-A host and USB-C OTG | USB-C native USB 2.0 Full Speed | USB 2.0 High-Speed OTG | USB-to-UART (connected unit reports CH340); native USB pins used by touch/RGB | USB-A OTG and separate USB-C CH343P UART |
+| RS485 | Interface on the ETH-2RO bottom board | SIT3088; switchable 120-ohm termination | None onboard | Not specified | Not specified | Not specified |
+| Relays | Two isolated relay outputs on the ETH-2RO bottom board | None onboard | None onboard | Not specified | Other variants route GPIO1/2/40 to relays; this port requires the speaker wiring | None listed |
+| Camera | No camera fitted; the ETH-2RO main PCB omits the camera connector found on the LCD-4B variant | Onboard 2 MP MIPI-CSI camera; sensor varies by revision | None onboard | MIPI-CSI interface with ISP; fitted camera not specified | Not specified | DVP camera connector; not used |
+| Motion sensor | No onboard IMU listed | BMI270 accelerometer/gyroscope | No IMU listed | Not specified | Not specified | Not listed |
+| RTC | Rechargeable RTC battery header; RTC hardware details are not specified in the board overview | RX8130CE RTC with supercapacitor backup | PCF85063; rechargeable RTC battery header | Not specified | Not specified | None listed |
+| Battery | RTC backup connection; main supply is external DC or USB-C | Removable NP-F550; included with TAB5 Kit, optional for standard TAB5 | 3.7 V lithium-battery connector with charging; battery supply varies by package | Li-ion connector with autonomous hardware charger | Battery connector fitted on the observed unit; chemistry, polarity and charging limits unconfirmed | No battery support configured |
+| Expansion | 2.0 mm expansion headers and ETH-2RO bottom-board connection | HY2.0-4P, M5-Bus, GPIO_EXT and STAMP pads | UART, shared I2C and reserved 28-pin header | I2C, UART, TWAI, LED PWM, MCPWM, RMT and ADC interfaces | Not specified | GPIO headers |
+| Power | DC 6-30 V input on the ETH-2RO bottom board; USB-C power/programming on the main board | USB-C, battery or 6-24 V RS485 power input | USB-C 5 V or 3.7 V battery | 5 V DC | 5 V; approximately 260 mA current draw | USB-C 5 V |
 
 Hardware references: [Waveshare board documentation](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4B),
 [M5Stack TAB5 specifications and pin map](https://docs.m5stack.com/en/core/Tab5),
-and [Waveshare 1.85C hardware revisions](https://docs.waveshare.com/ESP32-S3-Touch-LCD-1.85C).
+[Waveshare 1.85C hardware revisions](https://docs.waveshare.com/ESP32-S3-Touch-LCD-1.85C),
+and [Waiken-Smart ESP32-S31 CB V1.1 board notes and schematic references](https://github.com/zhing2006/esp-gbx/blob/main/docs/boards/wks_s31_cb.md).
 Firmware selections are recorded in each `sdkconfig.<board>` file. The 1.85C
 configuration targets V2 / Rev2.0; V1 uses different audio hardware.
 TAB5 display/touch variants are described by the vendor; the pinned BSP's support
@@ -116,6 +117,14 @@ ESP-IDF extension. With ESP-IDF 6.1 initialized and `esp32p4` selected, build wi
 ```sh
 idf.py --preset jc_esp32p4_m3_dev -D SDKCONFIG=build/jc_esp32p4_m3_dev/sdkconfig build
 ```
+
+The ESP32-S31_CB_V1.1 configuration targets `esp32s31`, uses native Wi-Fi and
+configures 16 MB flash with 16 MB octal PSRAM. The build is headless. Its
+ES8389 audio uses I2C SDA/SCL GPIO0/1 and I2S MCLK/BCLK/WS/DOUT GPIO2/3/4/5;
+GPIO7 enables both NS4150B speaker amplifiers. RFID and encoder support are
+not included. The ES8389 stays powered across audio close and reopen because
+its suspend sequence stops reliable streamed playback. This increases idle
+codec power use.
 
 The preset defaults to `P4RADIO_HEADLESS=ON`. It builds the ES8311 speaker
 output, C6 Wi-Fi, and the Radio, Stations and Wi-Fi web pages. With the bare

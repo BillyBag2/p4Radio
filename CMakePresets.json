@@ -47,6 +47,21 @@
       }
     },
     {
+      "name": "esp32_s31_cb_v1_1",
+      "displayName": "Waiken-Smart ESP32-S31 CB V1.1 (headless)",
+      "generator": "Ninja",
+      "binaryDir": "build/esp32_s31_cb_v1_1",
+      "environment": {
+        "MY_BOARD": "esp32_s31_cb_v1_1",
+        "P4RADIO_HEADLESS": "ON"
+      },
+      "cacheVariables": {
+        "SDKCONFIG": "build/esp32_s31_cb_v1_1/sdkconfig",
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;sdkconfig.esp32_s31_cb_v1_1",
+        "IDF_TARGET": "esp32s31"
+      }
+    },
+    {
       "name": "waveshare185c",
       "displayName": "Waveshare ESP32-S3-Touch-LCD-1.85C",
       "generator": "Ninja",
