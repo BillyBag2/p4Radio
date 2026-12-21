@@ -1,0 +1,34 @@
+name: Build firmware
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build all board presets
+        uses: espressif/esp-idf-ci-action@v1.2.0
+        with:
+          esp_idf_version: v6.1
+          # The runner needs access to private directories created inside Docker.
+          command: >-
+            ci/build_all.sh &&
+            echo "${{ github.sha }}" > ci/output/commit.txt &&
+            chmod -R a+rX ci/output
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: p4Radio-${{ github.sha }}
+          path: ci/output/
+          if-no-files-found: error
