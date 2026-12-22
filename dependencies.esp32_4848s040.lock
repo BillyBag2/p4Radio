@@ -155,6 +155,6 @@ direct_dependencies:
 - espressif/mdns
 - idf
 - lvgl/lvgl
-manifest_hash: bb91af99f80fe750840e550ee8d21a98b476d19cde8aa8a816b5caea5354099f
+manifest_hash: 7681c79f21f6fffdb269a973cf7618dc9712ef1ff89fc015c15ca86c54817eae
 target: esp32s3
 version: 3.0.0

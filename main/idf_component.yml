@@ -64,3 +64,5 @@ dependencies:
     matches:
       - if: "$MY_BOARD == esp32_s31_cb_v1_1"
         version: "2.6.1"
+      - if: "$MY_BOARD != esp32_s31_cb_v1_1"
+        version: "2.4.0"

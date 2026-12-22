@@ -385,20 +385,36 @@ The player supports continuous HTTP MP3/AAC (including AAC+) and unencrypted AAC
 Use ESP-IDF 6.1 (or a compatible ESP-IDF release supported by the pinned components):
 
 ```sh
-idf.py --preset waveshare86 set-target esp32p4
 idf.py --preset waveshare86 build
 idf.py --preset waveshare86 -p PORT flash monitor
 ```
 
+To build and package firmware from an activated ESP-IDF 6.1 Bash shell, run
+one of the following commands. The default `fullclean` removes the selected
+preset's build directory contents, including its local `sdkconfig`. Use
+`--inc` to keep those settings and reuse existing build files.
+
+```sh
+ci/build.sh waveshare86
+ci/build.sh waveshare86 --inc
+ci/build_all.sh
+ci/build_all.sh --inc
+```
+
+`build_all.sh` builds the presets in `CMakePresets.json` sequentially and
+forwards its arguments to each build. The scripts ignore any `IDF_TARGET`
+inherited from the terminal and use the chip specified by each preset.
+Each successful build replaces `ci/output/<preset>/`.
+The `bin/` directory contains the individual flash images, flash arguments,
+ELF and map files. The merged `all_in_one/p4Radio.bin` starts at offset `0x0`.
+
 Application defaults select performance optimization (`-O2`). Debug symbols,
 assertions and diagnostic logging remain available.
 
-Run `set-target` only for a fresh configuration; it regenerates SDK settings.
-In VS Code, select chip `esp32p4` with **ESP-IDF: Set Espressif Device Target**,
-then choose `waveshare86` with **ESP-IDF: Select Project Configuration** and use
-the normal Build, Flash, Monitor and Debug commands. Chip selection remains
-separate from board selection, following the extension's
-[project configuration workflow](https://docs.espressif.com/projects/vscode-esp-idf-extension/en/latest/additionalfeatures/project-configuration.html).
+Each preset supplies its chip target through `IDF_TARGET`. In VS Code, choose
+`waveshare86` with **ESP-IDF: Select Project Configuration** and use the normal
+Build, Flash, Monitor and Debug commands. If you have explicitly selected a
+chip in the extension, ensure it matches the preset.
 
 Implemented configurations are `waveshare86` (Waveshare ESP32-P4-86-Panel-ETH-2RO)
 and `tab5` (M5Stack TAB5), both targeting `esp32p4`, plus `waveshare185c`
@@ -411,10 +427,8 @@ defined in `cmake/boards.cmake`, and display/audio BSP calls are implemented in
 `main/boards/<board>/board.cpp` behind `main/board.h`.
 
 To build TAB5 alongside Waveshare, select **ESP-IDF: Select Project Configuration >
-tab5**, or run `idf.py --preset tab5 build` in the ESP-IDF 6.1 terminal. For a
-fresh setup, use `idf.py --preset tab5 set-target esp32p4` first. Switch back by
-selecting `waveshare86` or building with its preset; do not routinely run
-`set-target` when returning to an existing build. Dependency versions are pinned
+tab5**, or run `idf.py --preset tab5 build` in the ESP-IDF 6.1 terminal. Switch
+back by selecting `waveshare86` or building with its preset. Dependency versions are pinned
 in `dependencies.lock` for Waveshare 86, `dependencies.tab5.lock` for TAB5 and
 `dependencies.waveshare185c.lock` for the S3 board.
 ESP-IDF manages a shared `managed_components/` directory. A shared board marker
@@ -456,11 +470,10 @@ use the same scaling as the rest of the skin.
 For a fresh 1.85C V2 configuration, run:
 
 ```sh
-idf.py --preset waveshare185c set-target esp32s3
 idf.py --preset waveshare185c build
 ```
 
-In VS Code, select chip `esp32s3` and project configuration `waveshare185c`.
+In VS Code, select project configuration `waveshare185c`.
 Its 16 MB flash, 8 MB octal PSRAM and 240 MHz CPU defaults are separate from the
 P4 boards. Wi-Fi runs on the S3 itself; ESP-Hosted is used only by the P4 boards.
 The port follows the [Waveshare V2 examples](https://github.com/waveshareteam/ESP32-S3-Touch-LCD-1.85C)

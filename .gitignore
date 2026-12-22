@@ -19,6 +19,7 @@
 
 # Build artifacts and directories
 /docs/web/
+/ci/output/
 **/build/
 build/
 *.o

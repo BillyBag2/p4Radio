@@ -8,10 +8,9 @@ Implement multi-board support for ESP-IDF projects using the standard ESP-IDF VS
 
 Requirements:
 
-- Use the extension's existing ESP-IDF chip target selector.
 - Select the physical board using **ESP-IDF: Select Project Configuration**.
 - Use `MY_BOARD` as the board identifier.
-- Never override `IDF_TARGET` when selecting a board.
+- Set `IDF_TARGET` in each preset’s `cacheVariables` and validate it against the central board list.
 - Reject incompatible board/chip combinations.
 - Maintain separate build directories and `sdkconfig` files per board.
 - Preserve the normal Build, Flash, Monitor and Debug workflow.
@@ -129,7 +128,8 @@ Create the following file:
       },
       "cacheVariables": {
         "SDKCONFIG": "${sourceDir}/build/tab5/sdkconfig",
-        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;sdkconfig.tab5"
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;sdkconfig.tab5",
+        "IDF_TARGET": "esp32p4"
       }
     },
     {
@@ -141,7 +141,8 @@ Create the following file:
       },
       "cacheVariables": {
         "SDKCONFIG": "${sourceDir}/build/waveshare86/sdkconfig",
-        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;sdkconfig.waveshare86"
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;sdkconfig.waveshare86",
+        "IDF_TARGET": "esp32p4"
       }
     },
     {
@@ -153,7 +154,8 @@ Create the following file:
       },
       "cacheVariables": {
         "SDKCONFIG": "${sourceDir}/build/jc8012/sdkconfig",
-        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;sdkconfig.jc8012"
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;sdkconfig.jc8012",
+        "IDF_TARGET": "esp32p4"
       }
     },
     {
@@ -165,7 +167,8 @@ Create the following file:
       },
       "cacheVariables": {
         "SDKCONFIG": "${sourceDir}/build/esp32s3/sdkconfig",
-        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;sdkconfig.esp32s3"
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;sdkconfig.esp32s3",
+        "IDF_TARGET": "esp32s3"
       }
     },
     {
@@ -177,14 +180,15 @@ Create the following file:
       },
       "cacheVariables": {
         "SDKCONFIG": "${sourceDir}/build/linux/sdkconfig",
-        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;sdkconfig.linux"
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;sdkconfig.linux",
+        "IDF_TARGET": "linux"
       }
     }
   ]
 }
 ```
 
-Do not add `IDF_TARGET` to the presets. The ESP-IDF extension must remain responsible for selecting it.
+Presets that default to headless operation set `P4RADIO_HEADLESS` to `"ON"` in `environment` alongside `MY_BOARD`.
 
 ## 4. Central Board List — cmake/boards.cmake
 
@@ -493,13 +497,9 @@ Do not set a global build directory or SDK configuration path that conflicts wit
 ### Build procedure
 
 1. Open the project folder in VS Code.
-2. Run `ESP-IDF: Set Espressif Device Target`.
-3. Select the required chip, such as `esp32p4`.
-4. Run `ESP-IDF: Select Project Configuration`.
-5. Select the required physical board, such as `tab5`.
-6. Use the extension's standard Build command.
-
-For Linux, select the preview `linux` target with a compatible ESP-IDF installation before selecting the `linux` project configuration.
+2. Run `ESP-IDF: Select Project Configuration`.
+3. Select the required physical board, such as `tab5`. The preset supplies its chip target.
+4. Use the extension's standard Build command.
 
 ## 12. Build Validation
 
@@ -548,7 +548,7 @@ Each board must have:
 The implementation is complete when:
 
 - Every supported board can be selected through the ESP-IDF extension.
-- The chip remains controlled by the extension's normal target selector.
+- Each preset specifies the matching chip target.
 - Compatible boards build successfully.
 - Incompatible combinations fail with meaningful error messages.
 - Each board retains its own independent build output and SDK configuration.
